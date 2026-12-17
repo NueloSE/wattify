@@ -1,0 +1,21 @@
+{
+  "name": "wattify",
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "nodes:up": "docker compose -f infra/docker-compose.dev.yml up -d --build",
+    "nodes:down": "docker compose -f infra/docker-compose.dev.yml down",
+    "nodes:logs": "docker compose -f infra/docker-compose.dev.yml logs -f --tail 100",
+    "nodes:info": "pnpm --filter @wattify/scripts info",
+    "channel:hub-operator": "pnpm --filter @wattify/scripts open:hub-operator",
+    "pay:test": "pnpm --filter @wattify/scripts pay:test",
+    "tunnels": "infra/tunnel/quick-tunnels.sh",
+    "tunnels:stop": "infra/tunnel/quick-tunnels.sh stop",
+    "spike": "pnpm --filter @wattify/spike-browser dev",
+    "treasury": "pnpm --filter @wattify/scripts treasury",
+    "sim": "docker compose -f infra/docker-compose.dev.yml --profile test up -d --build household-sim && pnpm --filter @wattify/scripts sim"
+  }
+}

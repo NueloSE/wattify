@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wattify · Phase 0 spike</title>
+  <style>
+    body { font: 15px/1.45 system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 16px; color: #1a1a1a; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    p.note { color: #666; margin: 0 0 16px; font-size: 13px; }
+    section { border: 1px solid #ddd; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+    h2 { font-size: 15px; margin: 0 0 8px; }
+    button { font: inherit; padding: 10px 14px; border-radius: 8px; border: 0; background: #1f6f43; color: #fff; margin: 4px 4px 4px 0; }
+    button:disabled { background: #aaa; }
+    input { font: inherit; padding: 8px; width: 100%; box-sizing: border-box; border: 1px solid #ccc; border-radius: 8px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; margin: 8px 0 0; font-size: 13px; }
+    dt { color: #666; } dd { margin: 0; word-break: break-all; font-family: ui-monospace, monospace; }
+    #log { font: 12px/1.4 ui-monospace, monospace; background: #111; color: #cfc; padding: 10px; border-radius: 8px; height: 260px; overflow: auto; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Wattify · Phase 0 spike</h1>
+  <p class="note">Testnet only. A Fiber node runs in this tab; its keys come from your passkey and never leave the device.</p>
+
+  <section>
+    <h2>0 · Spike token</h2>
+    <input id="token" type="password" placeholder="SPIKE_TOKEN from .env" autocomplete="off" />
+  </section>
+  <section>
+    <h2>1 · Passkey → node</h2>
+    <button id="btnCreate">Create passkey</button>
+    <button id="btnUnlock">Use existing passkey</button>
+    <dl id="nodeInfo"></dl>
+  </section>
+  <section>
+    <h2>2 · Channel from the hub, then top up</h2>
+    <button id="btnChannel" disabled>Ask hub to open a channel</button>
+    <button id="btnRefresh" disabled>Refresh</button>
+    <button id="btnTopup" disabled>Agent top-up 5 CKB</button>
+    <dl id="chanInfo"></dl>
+  </section>
+  <section>
+    <h2>3 · Pay the operator through the hub</h2>
+    <button id="btnPay" disabled>Pay 0.01 CKB</button>
+    <button id="btnPay10" disabled>Pay ×10</button>
+    <dl id="payInfo"></dl>
+  </section>
+  <div id="log"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

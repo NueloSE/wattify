@@ -1,0 +1,15 @@
+{
+  "name": "@wattify/scripts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "info": "node info.mjs",
+    "open:hub-operator": "node open-hub-operator.mjs",
+    "pay:test": "node pay-test.mjs",
+    "treasury": "node --env-file=../.env treasury.mjs",
+    "sim": "node --env-file=../.env household-sim.mjs"
+  },
+  "dependencies": {
+    "@ckb-ccc/core": "^1"
+  }
+}
