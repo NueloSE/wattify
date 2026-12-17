@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { button } from "@/components/button";
+import { Wordmark } from "@/components/logo";
 import { homeFor } from "@/lib/account";
 import { passkeyError, signIn } from "@/lib/passkey";
 import { unlockWallet } from "@/lib/wallet";
@@ -28,8 +29,8 @@ export default function Login() {
 
   return (
     <>
-      <Link href="/" className="font-semibold tracking-tight">
-        Wattify
+      <Link href="/" aria-label="Wattify home" className="self-start">
+        <Wordmark />
       </Link>
       <section className="my-auto flex flex-col gap-5 py-12">
         <h1 className="text-3xl font-semibold tracking-tight">Welcome back</h1>
@@ -38,7 +39,7 @@ export default function Login() {
             {error}
           </p>
         )}
-        <button type="button" onClick={login} disabled={busy} className={button()}>
+        <button type="button" onClick={login} disabled={busy} className={button("primary", "lg")}>
           {busy ? "Waiting for passkey…" : "Sign in with passkey"}
         </button>
         <p className="text-center text-muted">

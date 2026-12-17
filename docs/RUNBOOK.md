@@ -23,18 +23,26 @@ pnpm --filter @wattify/db seed      # tariff and five simulated meters (no credi
 pnpm test
 ```
 Agent and operator accounts: register at `/join` with `AGENT_INVITE_CODE` or `OPERATOR_INVITE_CODE`
-from `.env`. Each new household takes the next free meter.
+from `.env`. Each new household takes the next free meter, or a new one once all are taken.
 
-## Paying for power (Phase 2)
-1. **Household** (phone, app URL): **Create account**, then **Set up wallet**. The treasury sends a
-   refundable 170 CKB deposit and the hub opens a 200 CKB channel: 1–3 minutes, keep the screen open.
+## Paying for power
+1. **Household** (phone, app URL): **Create account**. Wallet setup starts by itself: the treasury
+   sends a refundable 170 CKB deposit and the hub opens a 200 CKB channel, 1–3 minutes with the screen
+   open. Each household gets a simulated meter (`Home N`); the screen shows the name and meter to give
+   the agent.
 2. **Agent** (laptop or a second phone): create an account with `AGENT_INVITE_CODE`, choose the
-   household, enter the cash taken (₦50 = 5 CKB at the demo rate), **Send top-up**.
-3. **Household**: choose an appliance, **Turn power on**. The phone pays every 5 s, so keep the app
-   open; when payments stop (power off, app closed, no balance) the meter cuts power within about 5 s.
-   An idle session ends after 60 s.
+   household, enter the cash taken (₦50 = 5 CKB at the demo rate), **Send top-up**. The household's
+   balance updates within a few seconds.
+3. **Household**: choose an appliance, **Turn power on**. The phone pays every 5 s while the app is
+   open, on any tab; when payments stop (power off, app closed, no balance, spending limit reached) the
+   meter cuts power within about 5 s. An idle session ends after 60 s.
+4. **Receipts** lists each session and top-up; a session shows its energy, the agent's fee and every
+   payment hash. **Settings** sets the spending limit per session (kept on the phone, which checks it
+   before each payment, and on the api) and **Cash out**, which closes the channel and sends balance and
+   deposit to the household's own CKB address.
 
-After a reload the wallet is locked: **Unlock wallet** asks for the passkey again.
+After a reload the wallet is locked: **Unlock** asks for the passkey again. On a phone, *Add to Home
+Screen* installs the app (manifest and icons are in place).
 Each household gets one treasury deposit; at most `DEPOSITS_PER_DAY` per day. `pnpm treasury` shows
 the treasury balance.
 

@@ -27,6 +27,7 @@ Tailwind v4 `@theme` tokens, used as `bg-*`, `text-*`, `border-*`. Dark mode fol
 | `on-accent` | `oklch(0.86 0.13 80)` amber #FEC766 | `oklch(0.16 0.02 75)` ink | Primary button label |
 | `accent-soft` | `oklch(0.92 0.07 78)` #FFE0B0 | `oklch(0.33 0.07 75)` | Selected chip, status badge (with `foreground` text) |
 | `brand` | `oklch(0.8 0.16 75)` amber #F9AD26 | `oklch(0.8 0.15 75)` | Power-on dot, live indicator, selection edge, app icon |
+| `on-brand` | `oklch(0.19 0.02 70)` ink | same | Text and icons on an amber fill |
 | `danger` | `oklch(0.55 0.2 27)` | `oklch(0.7 0.18 27)` | Errors, low-credit warnings |
 | `ring` | `oklch(0.22 0.02 70)` | `oklch(0.8 0.15 75)` | Focus ring |
 

@@ -9,9 +9,8 @@ import type { WalletKeys } from "./passkey";
 // Pinned at build time, not taken from the api (PLAN §6.2): a compromised server cannot redirect payments.
 const OPERATOR_PUBKEY = process.env.NEXT_PUBLIC_OPERATOR_PUBKEY;
 const CKB_RPC = "https://testnet.ckbapp.dev/";
-// The household's own limits, enforced here whatever the server asks for. Phase 3 makes them editable.
+// Enforced here whatever the server asks for; the per-session limit is the household's (limits.ts).
 const CAP_PER_PAYMENT = 10_000_000n; // 0.1 CKB
-export const CAP_PER_SESSION = 500_000_000n; // 5 CKB
 
 const hex = (n: bigint) => `0x${n.toString(16)}` as HexString;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -19,9 +18,22 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** An invoice that failed the checks; the household must never pay it. */
 export class InvoiceRefused extends Error {}
 
+/** Paying would take this session past the household's spending limit. */
+export class LimitReached extends InvoiceRefused {}
+
 export interface ChannelView {
   state: string;
   balanceShannon: bigint;
+  /** The cash-out transaction, once the channel is closing. */
+  closeTx?: string;
+}
+
+export interface Payment {
+  hash: string;
+  amount: bigint;
+  fee: bigint;
+  energyMwh: number;
+  ms: number;
 }
 
 /** The household's Fiber node, running in this page. Its only peer is the hub. */
@@ -62,10 +74,18 @@ export class Wallet {
     return wallet;
   }
 
+  /** The open channel with the hub, or else the latest one (for example, cashed out). */
   async channel(): Promise<ChannelView | null> {
-    const { channels } = await this.fiber.listChannels({ pubkey: this.config.hubPubkey });
-    const channel = channels.find((c) => c.state.state_name === "ChannelReady") ?? channels.at(-1);
-    return channel ? { state: channel.state.state_name, balanceShannon: BigInt(channel.local_balance) } : null;
+    const { channels } = await this.fiber.listChannels({ pubkey: this.config.hubPubkey, include_closed: true });
+    if (!channels.length) return null;
+    const channel =
+      channels.find((c) => c.state.state_name === "ChannelReady") ??
+      channels.reduce((a, b) => (BigInt(b.created_at) > BigInt(a.created_at) ? b : a));
+    return {
+      state: channel.state.state_name,
+      balanceShannon: BigInt(channel.local_balance),
+      closeTx: channel.shutdown_transaction_hash,
+    };
   }
 
   /** Asks the hub for a channel; the api first sends the refundable deposit if this wallet needs it. */
@@ -80,7 +100,7 @@ export class Wallet {
   }
 
   /** Pays a block invoice only if it passes every check in PLAN §6.2. */
-  async pay(block: BlockInvoice, spentThisSession: bigint) {
+  async pay(block: BlockInvoice, spentThisSession: bigint, capPerSession: bigint): Promise<Payment | null> {
     if (this.paid.has(block.paymentHash)) return null;
     const amount = BigInt(block.amountShannon);
     const { invoice } = await this.fiber.parseInvoice({ invoice: block.invoice });
@@ -92,7 +112,9 @@ export class Wallet {
       capPerPayment: CAP_PER_PAYMENT,
       now: Date.now(),
     });
-    if (spentThisSession + amount > CAP_PER_SESSION) problems.push("this session reached your spending cap");
+    if (!problems.length && spentThisSession + amount > capPerSession) {
+      throw new LimitReached("This session reached your spending limit");
+    }
     // The hub as trampoline takes the payer's whole fee budget, so budget exactly its fee (rounded up).
     const fee = forwardFee(amount, this.config.hubFeeMillionths);
     if (fee * 50n > amount) problems.push("the hub's fee is above 2%");
@@ -113,7 +135,22 @@ export class Wallet {
     }
     if (payment.status === "Failed") throw new Error(`Payment failed: ${payment.failed_error}`);
     this.paid.add(block.paymentHash);
-    return { amount, fee: BigInt(payment.fee), ms: Math.round(performance.now() - started) };
+    return {
+      hash: block.paymentHash,
+      amount,
+      fee: BigInt(payment.fee),
+      energyMwh: block.energyMwh,
+      ms: Math.round(performance.now() - started),
+    };
+  }
+
+  /** Closes the channel cooperatively: the balance goes on-chain to this wallet's own CKB address. */
+  async cashOut() {
+    const { channels } = await this.fiber.listChannels({ pubkey: this.config.hubPubkey });
+    const channel = channels.find((c) => c.state.state_name === "ChannelReady");
+    if (!channel) throw new Error("There is no open wallet to cash out");
+    await this.connect();
+    await this.fiber.shutdownChannel({ channel_id: channel.channel_id });
   }
 
   stop() {

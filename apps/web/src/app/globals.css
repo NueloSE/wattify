@@ -11,6 +11,7 @@
   --color-on-accent: oklch(0.86 0.13 80);
   --color-accent-soft: oklch(0.92 0.07 78);
   --color-brand: oklch(0.8 0.16 75);
+  --color-on-brand: oklch(0.19 0.02 70);
   --color-danger: oklch(0.55 0.2 27);
   --color-ring: oklch(0.22 0.02 70);
 }

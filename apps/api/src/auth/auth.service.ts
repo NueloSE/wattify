@@ -5,7 +5,7 @@ import {
 } from "@simplewebauthn/server";
 import { households, meters, users, type Db } from "@wattify/db";
 import type { AuthenticationBody, RegisterOptionsBody, RegistrationBody, Role, SessionUser } from "@wattify/shared";
-import { eq, isNull } from "drizzle-orm";
+import { count, eq, isNull, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { AuditService } from "../audit/audit.service.js";
 import { DB } from "../db.module.js";
@@ -71,15 +71,21 @@ export class AuthService {
       });
       if (role !== "household") return;
       const [household] = await tx.insert(households).values({ userId }).returning({ id: households.id });
-      // Demo: each new household takes the next free simulated meter.
-      const [meter] = await tx
+      // Demo: each new household takes a free simulated meter, or a new one once all are taken.
+      // The lock keeps two sign-ups from taking the same meter or the same new name.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('meters'))`);
+      const [free] = await tx
         .select({ id: meters.id })
         .from(meters)
         .where(isNull(meters.householdId))
         .orderBy(meters.name)
-        .limit(1)
-        .for("update", { skipLocked: true });
-      if (meter) await tx.update(meters).set({ householdId: household.id }).where(eq(meters.id, meter.id));
+        .limit(1);
+      if (free) {
+        await tx.update(meters).set({ householdId: household.id }).where(eq(meters.id, free.id));
+      } else {
+        const [{ n }] = await tx.select({ n: count() }).from(meters);
+        await tx.insert(meters).values({ name: `Home ${n + 1}`, householdId: household.id });
+      }
     });
     await this.audit.record(userId, "user.registered", userId, { role });
     return { id: userId, role, displayName };

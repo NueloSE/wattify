@@ -7,6 +7,7 @@ import { DbModule } from "./db.module.js";
 import { ENV, loadEnv } from "./env.js";
 import { FiberModule } from "./fiber/fiber.module.js";
 import { HealthController } from "./health/health.controller.js";
+import { HouseholdModule } from "./household/household.module.js";
 import { MetersModule } from "./meters/meters.module.js";
 import { OnboardingModule } from "./onboarding/onboarding.module.js";
 
@@ -17,7 +18,7 @@ class EnvModule {}
 @Module({
   imports: [
     EnvModule, DbModule, AuditModule, FiberModule, AuthModule, MetersModule, OnboardingModule, BillingModule,
-    AgentModule,
+    AgentModule, HouseholdModule,
   ],
   controllers: [HealthController],
 })

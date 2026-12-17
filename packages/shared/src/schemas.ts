@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { APPLIANCES, type Appliance } from "./appliances.js";
+import type { Tariff } from "./tariff.js";
 
 // Request bodies, validated by the api and used by the web app.
 
@@ -58,6 +59,15 @@ export const TopupBody = z.object({
 });
 export type TopupBody = z.infer<typeof TopupBody>;
 
+/** The most one power session may cost, in shannons: 1 to 200 CKB. */
+export const LimitsBody = z.object({
+  capPerSession: z
+    .string()
+    .regex(/^[1-9][0-9]{8,10}$/)
+    .refine((v) => BigInt(v) <= 20_000_000_000n),
+});
+export type LimitsBody = z.infer<typeof LimitsBody>;
+
 export type Role = "household" | "agent" | "operator";
 
 export interface SessionUser {
@@ -94,8 +104,52 @@ export interface SessionView {
   id: string;
   appliance: Appliance;
   startedAt: string;
+  /** The meter's total when the session started; energy used is the live total minus this. */
+  startTotalMwh: number;
   paidShannon: string;
   payments: number;
+}
+
+export interface HouseholdView {
+  name: string;
+  meter: string | null;
+  tariff: Tariff;
+  capPerSessionShannon: string;
+}
+
+export interface SessionReceipt {
+  kind: "session";
+  id: string;
+  appliance: Appliance;
+  startedAt: string;
+  endedAt: string | null;
+  /** Null while the session is running. */
+  energyMwh: number | null;
+  paidShannon: string;
+  payments: number;
+}
+
+export interface TopupReceipt {
+  kind: "topup";
+  id: number;
+  naira: number;
+  amountShannon: string;
+  paymentHash: string;
+  createdAt: string;
+}
+
+export type Receipt = SessionReceipt | TopupReceipt;
+
+export interface ReceiptPayment {
+  paymentHash: string;
+  amountShannon: string;
+  energyMwh: number;
+  paidAt: string;
+}
+
+export interface ReceiptDetail {
+  session: SessionReceipt;
+  payments: ReceiptPayment[];
 }
 
 export interface BlockInvoice {

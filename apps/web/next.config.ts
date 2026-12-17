@@ -17,6 +17,8 @@ const config: NextConfig = {
       ],
     },
   ],
+  // The demo runs on the dev server; its badge would sit on the tab bar.
+  devIndicators: false,
   allowedDevOrigins: ["*.trycloudflare.com"],
   agentRules: false,
   experimental: { agentUpgrade: false },

@@ -71,3 +71,18 @@ and pays it through the hub as trampoline. Credit is added only when the operato
 | Energy billed = energy deducted | billed 8,358 mWh = used 8,371 mWh + credit change −13 mWh; difference 0 mWh. The last second before cut-off is owed as negative credit and paid by the next purchase |
 | Paid | 0.25074 CKB to the operator, plus exactly the hub's 1% |
 | First / last payment | `0x1579ca0fe4f9ce6a245f1de7e5d89d7ddb8299636476f28e94b298d247262fc4` / `0xabbcc4bed8995adacf5997b55ef13dcfb543d2f54335e9dc9db086668ceda4d8` |
+
+## 2026-12-17 · Phase 3 · household app end to end on a phone-sized screen (headless Chrome 390×844, virtual passkey with PRF, via the tunnel)
+One run, no taps beyond the user's own: link → **Create account** → wallet sets itself up → agent
+top-up → power on → receipts → spending limit → cash out. Script: `e2e/phase3.mjs` (outside the repo),
+PASS in 279 s.
+
+| Step | Result |
+|---|---|
+| Wallet setup | started by itself after sign-up; ready (balance shown) 156 s after the landing page |
+| Agent top-up (₦100 → 10 CKB) | balance on the phone 1.1 s after the agent saw "Sent" |
+| Live power (50 W fan) | payments about 1.0 s each; "About 7 hours with the fan on" |
+| Payments keep going on other tabs | 5 → 9 payments while the household read Receipts and a receipt |
+| Receipt | 0.54 Wh, power ₦0.19 (0.01911 CKB), agent fee 0.000191 CKB (1%), 9 payments, each with its hash |
+| Spending limit | ₦20 per session saved (phone and api) |
+| Cash out | channel closed in about 56 s, tx `0x280c15e284cd36e1db390722c7f765db78fcf4dc02f03f01b8ea451b99aa943a`, committed: 109.98 CKB to the household's own lock (the 100 CKB channel reserve from its deposit plus its 9.98 CKB balance; the other 70 CKB of the deposit never left that address), 190.02 CKB to the hub |

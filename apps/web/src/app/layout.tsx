@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Space_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
@@ -9,14 +9,25 @@ const mono = Space_Mono({ weight: "400", subsets: ["latin"], variable: "--font-s
 
 export const metadata: Metadata = {
   title: "Wattify",
-  description: "Solar power, paid for by the watt-hour over the Fiber Network.",
+  description: "Solar power for your home, paid for by the watt-hour.",
+  appleWebApp: { capable: true, title: "Wattify", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FBF6EE" },
+    { media: "(prefers-color-scheme: dark)", color: "#0C0805" },
+  ],
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body className="bg-background text-foreground antialiased">
-        <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 py-8">{children}</main>
+        <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-8">
+          {children}
+        </main>
       </body>
     </html>
   );

@@ -173,6 +173,13 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     return block;
   }
 
+  /** A new spending limit also applies to the running session. */
+  setCap(householdId: string, capPerSession: bigint) {
+    for (const session of this.sessions.values()) {
+      if (session.householdId === householdId) session.capPerSession = capPerSession;
+    }
+  }
+
   async stop(householdId: string, sessionId: string): Promise<SessionView> {
     const session = this.owned(householdId, sessionId);
     await this.end(session, "stopped");
@@ -283,6 +290,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
       id: s.id,
       appliance: s.appliance,
       startedAt: s.startedAt.toISOString(),
+      startTotalMwh: Number(s.startTotalMwh),
       paidShannon: s.paidShannon.toString(),
       payments: s.payments,
     };

@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { button } from "@/components/button";
+import { Wordmark } from "@/components/logo";
 import { homeFor } from "@/lib/account";
+import { markNewWallet } from "@/lib/household";
 import { createAccount, passkeyError } from "@/lib/passkey";
 import { unlockWallet } from "@/lib/wallet";
 
@@ -25,6 +27,7 @@ export default function Join() {
     setError(undefined);
     try {
       const { user, keys } = await createAccount(name, inviteCode);
+      if (user.role === "household") markNewWallet();
       if (keys) void unlockWallet(keys, user.id);
       router.replace(homeFor(user));
     } catch (err) {
@@ -35,8 +38,8 @@ export default function Join() {
 
   return (
     <>
-      <Link href="/" className="font-semibold tracking-tight">
-        Wattify
+      <Link href="/" aria-label="Wattify home" className="self-start">
+        <Wordmark />
       </Link>
       <form action={submit} className="my-auto flex flex-col gap-5 py-12">
         <div>
@@ -76,7 +79,7 @@ export default function Join() {
             {error}
           </p>
         )}
-        <button type="submit" disabled={busy} className={button()}>
+        <button type="submit" disabled={busy} className={button("primary", "lg")}>
           {busy ? "Waiting for passkey…" : "Create account"}
         </button>
         <p className="text-center text-muted">
