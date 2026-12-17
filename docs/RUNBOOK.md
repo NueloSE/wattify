@@ -3,11 +3,26 @@
 ## Start everything
 ```bash
 pnpm nodes:up        # hub + operator Fiber nodes + websocat (Docker)
-pnpm tunnels         # two quick tunnels; writes HUB_PUBLIC_HOST into .env, prints the app URL
-pnpm spike           # Phase 0 page + spike API (restart after `pnpm tunnels`)
+pnpm tunnels         # two quick tunnels; writes HUB_PUBLIC_HOST and APP_ORIGIN into .env, prints the app URL
+pnpm dev             # api (127.0.0.1:4000) + web (:3000); restart after `pnpm tunnels`
 caffeinate -dims &   # keep the Mac awake while hosting
 ```
-Stop: `pnpm tunnels:stop`, Ctrl-C the spike, `pnpm nodes:down` (never `down -v`: that deletes node data).
+Stop: `pnpm tunnels:stop`, Ctrl-C `pnpm dev`, `pnpm nodes:down` (never `down -v`: that deletes node data).
+
+Working on this Mac only: set `APP_ORIGIN=http://localhost:3000` in `.env` and open that URL
+(Chrome; passkeys are bound to the hostname in `APP_ORIGIN`).
+The Phase 0 spike page instead: `APP_PORT=5173 pnpm tunnels`, then `pnpm spike`.
+
+## First setup
+```bash
+pnpm install
+pnpm build                          # shared packages, api and web
+pnpm --filter @wattify/db migrate   # schema on Neon
+pnpm --filter @wattify/db seed      # tariff and five simulated meters
+pnpm test
+```
+Agent and operator accounts: register at `/join` with `AGENT_INVITE_CODE` or `OPERATOR_INVITE_CODE`
+from `.env`. Each new household takes the next free meter.
 
 ## Status
 ```bash
@@ -32,6 +47,6 @@ pnpm nodes:logs
 - Never restore an old copy of node data and keep running it (see PLAN §6.5).
 
 ## If a quick-tunnel hostname changes
-Run `pnpm tunnels` again and restart `pnpm spike`. Households must open the new URL; their
+Run `pnpm tunnels` again and restart `pnpm dev`. Households must open the new URL; their
 passkey is tied to the old hostname, so stage A passkeys are throwaway test identities.
 For anything users keep, use a named tunnel on our own domain (stable hostname).

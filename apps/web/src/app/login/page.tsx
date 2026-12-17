@@ -1,0 +1,50 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { button } from "@/components/button";
+import { passkeyError, signIn } from "@/lib/passkey";
+
+export default function Login() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function login() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await signIn();
+      router.replace("/home");
+    } catch (err) {
+      setError(passkeyError(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <Link href="/" className="font-semibold tracking-tight">
+        Wattify
+      </Link>
+      <section className="my-auto flex flex-col gap-5 py-12">
+        <h1 className="text-3xl font-semibold tracking-tight">Welcome back</h1>
+        {error && (
+          <p role="alert" className="text-danger">
+            {error}
+          </p>
+        )}
+        <button type="button" onClick={login} disabled={busy} className={button()}>
+          {busy ? "Waiting for passkey…" : "Sign in with passkey"}
+        </button>
+        <p className="text-center text-muted">
+          New here?{" "}
+          <Link href="/join" className="font-medium text-foreground underline underline-offset-4">
+            Create an account
+          </Link>
+        </p>
+      </section>
+    </>
+  );
+}

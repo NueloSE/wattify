@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Stage A: expose the app (port $APP_PORT) and the hub WebSocket (8231) through two Cloudflare
 # quick tunnels. No account, no open ports. Hostnames change on every restart, so this script
-# writes the hub hostname into .env (HUB_PUBLIC_HOST) and prints both URLs.
+# writes them into .env (HUB_PUBLIC_HOST, APP_ORIGIN) and prints both URLs.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-APP_PORT="${APP_PORT:-5173}"
+APP_PORT="${APP_PORT:-3000}"
 mkdir -p .run
 
 stop() { [ -f ".run/$1.pid" ] && kill "$(cat ".run/$1.pid")" 2>/dev/null || true; rm -f ".run/$1.pid"; }
@@ -16,7 +16,7 @@ start() {
 }
 host_of() {
   for _ in $(seq 1 30); do
-    h=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' ".run/$1.log" | head -1 | sed 's#https://##') && [ -n "$h" ] && { echo "$h"; return; }
+    h=$(grep -ao 'https://[a-z0-9-]*\.trycloudflare\.com' ".run/$1.log" | head -1 | sed 's#https://##') && [ -n "$h" ] && { echo "$h"; return; }
     sleep 1
   done
   echo "tunnel $1 did not start; see .run/$1.log" >&2; exit 1
@@ -28,7 +28,9 @@ start hub-tunnel 8231
 start app-tunnel "$APP_PORT"
 HUB=$(host_of hub-tunnel); APP=$(host_of app-tunnel)
 
-if grep -q '^HUB_PUBLIC_HOST=' .env; then sed -i '' "s/^HUB_PUBLIC_HOST=.*/HUB_PUBLIC_HOST=$HUB/" .env; else echo "HUB_PUBLIC_HOST=$HUB" >> .env; fi
+set_env() { if grep -q "^$1=" .env; then sed -i '' "s#^$1=.*#$1=$2#" .env; else echo "$1=$2" >> .env; fi; }
+set_env HUB_PUBLIC_HOST "$HUB"
+set_env APP_ORIGIN "https://$APP"
 echo "App: https://$APP"
 echo "Hub: wss://$HUB"
-echo "(HUB_PUBLIC_HOST updated in .env; restart the api to pick it up.) Stop with: $0 stop"
+echo "(HUB_PUBLIC_HOST and APP_ORIGIN updated in .env; restart the app to pick them up.) Stop with: $0 stop"

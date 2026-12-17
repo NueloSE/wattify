@@ -9,3 +9,5 @@ dist/
 infra/fiber/data/
 backups/
 .run/
+next-env.d.ts
+*.tsbuildinfo

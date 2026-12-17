@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+/* Provisional palette until the Phase 3 design pass. */
+@theme {
+  --color-background: oklch(0.99 0 0);
+  --color-foreground: oklch(0.21 0 0);
+  --color-muted: oklch(0.46 0 0);
+  --color-surface: oklch(0.96 0.005 85);
+  --color-border: oklch(0.88 0.005 85);
+  --color-accent: oklch(0.83 0.16 84);
+  --color-on-accent: oklch(0.22 0.03 84);
+  --color-danger: oklch(0.52 0.19 27);
+  --color-ring: oklch(0.6 0.15 84);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: oklch(0.17 0 0);
+    --color-foreground: oklch(0.96 0 0);
+    --color-muted: oklch(0.74 0 0);
+    --color-surface: oklch(0.22 0.005 85);
+    --color-border: oklch(0.32 0.005 85);
+    --color-danger: oklch(0.72 0.16 27);
+  }
+}
