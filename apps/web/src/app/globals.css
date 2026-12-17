@@ -1,25 +1,41 @@
 @import "tailwindcss";
 
-/* Provisional palette until the Phase 3 design pass. */
+/* Amber Ink palette (brand.md). Every text pair passes WCAG AA in both modes. */
 @theme {
-  --color-background: oklch(0.99 0 0);
-  --color-foreground: oklch(0.21 0 0);
-  --color-muted: oklch(0.46 0 0);
-  --color-surface: oklch(0.96 0.005 85);
-  --color-border: oklch(0.88 0.005 85);
-  --color-accent: oklch(0.83 0.16 84);
-  --color-on-accent: oklch(0.22 0.03 84);
-  --color-danger: oklch(0.52 0.19 27);
-  --color-ring: oklch(0.6 0.15 84);
+  --color-background: oklch(0.975 0.012 80);
+  --color-foreground: oklch(0.19 0.02 70);
+  --color-muted: oklch(0.45 0.02 70);
+  --color-surface: oklch(1 0 0);
+  --color-border: oklch(0.835 0.012 80);
+  --color-accent: oklch(0.22 0.02 70);
+  --color-on-accent: oklch(0.86 0.13 80);
+  --color-accent-soft: oklch(0.92 0.07 78);
+  --color-brand: oklch(0.8 0.16 75);
+  --color-danger: oklch(0.55 0.2 27);
+  --color-ring: oklch(0.22 0.02 70);
+}
+
+@theme inline {
+  --font-sans: var(--font-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-space-mono), ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-background: oklch(0.17 0 0);
-    --color-foreground: oklch(0.96 0 0);
-    --color-muted: oklch(0.74 0 0);
-    --color-surface: oklch(0.22 0.005 85);
-    --color-border: oklch(0.32 0.005 85);
-    --color-danger: oklch(0.72 0.16 27);
+    --color-background: oklch(0.14 0.01 70);
+    --color-foreground: oklch(0.96 0.01 70);
+    --color-muted: oklch(0.66 0.01 70);
+    --color-surface: oklch(0.19 0.015 70);
+    --color-border: oklch(0.31 0.015 70);
+    --color-accent: oklch(0.8 0.15 75);
+    --color-on-accent: oklch(0.16 0.02 75);
+    --color-accent-soft: oklch(0.33 0.07 75);
+    --color-brand: oklch(0.8 0.15 75);
+    --color-danger: oklch(0.7 0.18 27);
+    --color-ring: oklch(0.8 0.15 75);
   }
 }

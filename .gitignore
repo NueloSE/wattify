@@ -11,3 +11,4 @@ backups/
 .run/
 next-env.d.ts
 *.tsbuildinfo
+.brand-preview/
