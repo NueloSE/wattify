@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
 import { lockWallet } from "./wallet";
 
-export const homeFor = (user: SessionUser) => (user.role === "agent" ? "/agent" : "/home");
+export const homeFor = (user: SessionUser) => ({ household: "/home", agent: "/agent", operator: "/operator" })[user.role];
 
 /** The signed-in user; sends visitors to sign in, and other roles to their own page. */
 export function useAccount(role: SessionUser["role"]) {

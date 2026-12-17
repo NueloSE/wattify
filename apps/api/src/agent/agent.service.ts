@@ -1,12 +1,16 @@
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
-import { households, meters, topups, users, type Db } from "@wattify/db";
-import { SHANNONS_PER_CKB, type AgentHousehold, type TopupBody, type TopupView } from "@wattify/shared";
-import { desc, eq } from "drizzle-orm";
+import { households, meters, ticks, topups, users, type Db } from "@wattify/db";
+import {
+  SHANNONS_PER_CKB, toNaira, type AgentHousehold, type AgentSummary, type TopupBody, type TopupView,
+} from "@wattify/shared";
+import { and, count, desc, eq, gte, sql, sum, type SQL } from "drizzle-orm";
 import { setTimeout as sleep } from "node:timers/promises";
 import { AuditService } from "../audit/audit.service.js";
 import { DB } from "../db.module.js";
 import { FiberRpc, hex, HUB } from "../fiber/fiber-rpc.js";
+import { OnboardingService } from "../onboarding/onboarding.service.js";
 import { currentTariff } from "../tariff.js";
+import { startOfToday } from "../today.js";
 
 interface Payment {
   payment_hash: string;
@@ -19,20 +23,24 @@ export class AgentService {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(HUB) private readonly hub: FiberRpc,
+    private readonly onboarding: OnboardingService,
     private readonly audit: AuditService,
   ) {}
 
   async households(): Promise<AgentHousehold[]> {
-    const [rows, ready] = await Promise.all([
+    const [rows, wallets] = await Promise.all([
       this.db
         .select({ id: households.id, name: users.displayName, meter: meters.name, pubkey: users.fiberPubkey })
         .from(households)
         .innerJoin(users, eq(households.userId, users.id))
         .leftJoin(meters, eq(meters.householdId, households.id))
-        .orderBy(meters.name),
-      this.readyWallets(),
+        .orderBy(sql`length(${meters.name})`, meters.name),
+      this.wallets(),
     ]);
-    return rows.map(({ pubkey, ...row }) => ({ ...row, canTopUp: pubkey !== null && ready.has(pubkey) }));
+    return rows.map(({ pubkey, ...row }) => {
+      const wallet = wallets.get(pubkey ?? "");
+      return { ...row, roomShannon: wallet?.room.toString() ?? null, online: wallet?.online ?? false };
+    });
   }
 
   /** The agent took cash; the hub sends the same value to the household's wallet (keysend). */
@@ -42,12 +50,18 @@ export class AgentService {
       .from(households)
       .innerJoin(users, eq(households.userId, users.id))
       .where(eq(households.id, householdId));
-    if (!household?.pubkey || !(await this.readyWallets()).has(household.pubkey)) {
-      throw new ConflictException("This household's wallet is not set up yet");
+    const wallet = household?.pubkey ? (await this.wallets()).get(household.pubkey) : undefined;
+    if (!wallet) throw new ConflictException("This household's wallet is not set up yet");
+    if (!wallet.online) {
+      throw new ConflictException(`${household.name}'s wallet is offline. Ask them to open Wattify, then try again.`);
     }
 
-    const { nairaPerCkb } = await currentTariff(this.db);
-    const amount = (BigInt(naira) * SHANNONS_PER_CKB) / BigInt(nairaPerCkb);
+    const tariff = await currentTariff(this.db);
+    const amount = (BigInt(naira) * SHANNONS_PER_CKB) / BigInt(tariff.nairaPerCkb);
+    if (amount > wallet.room) {
+      const most = Math.floor(toNaira(wallet.room, tariff)).toLocaleString("en-NG");
+      throw new ConflictException(`${household.name}'s wallet can take up to ₦${most} more`);
+    }
     let payment = await this.hub.call<Payment>("send_payment", {
       target_pubkey: household.pubkey,
       amount: hex(amount),
@@ -85,13 +99,54 @@ export class AgentService {
     return rows.map((r) => this.view(r.topup, r.household));
   }
 
-  /** Households the hub has a ready channel with, by pubkey. */
-  private async readyWallets() {
-    const { channels } = await this.hub.call<{ channels: { pubkey: string; state: { state_name: string } }[] }>(
-      "list_channels",
-      {},
+  async summary(agentId: string): Promise<AgentSummary> {
+    const { hubFeeMillionths } = await this.onboarding.config();
+    // What the hub charged to forward each household payment; fnn rounds each fee up.
+    const fees = (where: SQL) =>
+      this.db
+        .select({
+          fees: sql<string>`coalesce(sum((${ticks.amountShannon} * ${hubFeeMillionths} + 999999) / 1000000), 0)::text`,
+        })
+        .from(ticks)
+        .where(where);
+    const paid = eq(ticks.status, "paid");
+    const [[mine], [today], [total], tariff] = await Promise.all([
+      this.db
+        .select({ n: count(), naira: sum(topups.naira) })
+        .from(topups)
+        .where(and(eq(topups.agentId, agentId), eq(topups.status, "succeeded"), gte(topups.createdAt, startOfToday))),
+      fees(and(paid, gte(ticks.paidAt, startOfToday))!),
+      fees(paid),
+      currentTariff(this.db),
+    ]);
+    return {
+      topups: mine.n,
+      naira: Number(mine.naira ?? 0),
+      feesTodayShannon: today.fees,
+      feesShannon: total.fees,
+      hubFeeMillionths,
+      tariff,
+    };
+  }
+
+  /**
+   * Households the hub has a ready channel with, by pubkey: what it can still send each, and whether their
+   * wallet is connected. A wallet runs in the household's browser, so it can only be paid while that is open.
+   */
+  private async wallets() {
+    const [{ channels }, { peers }] = await Promise.all([
+      this.hub.call<{ channels: { pubkey: string; state: { state_name: string }; local_balance: string }[] }>(
+        "list_channels",
+        {},
+      ),
+      this.hub.call<{ peers: { pubkey: string }[] }>("list_peers"),
+    ]);
+    const online = new Set(peers.map((p) => p.pubkey));
+    return new Map(
+      channels
+        .filter((c) => c.state.state_name === "ChannelReady")
+        .map((c) => [c.pubkey, { room: BigInt(c.local_balance), online: online.has(c.pubkey) }]),
     );
-    return new Set(channels.filter((c) => c.state.state_name === "ChannelReady").map((c) => c.pubkey));
   }
 
   private view(t: typeof topups.$inferSelect, household: string): TopupView {

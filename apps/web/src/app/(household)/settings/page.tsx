@@ -10,9 +10,9 @@ import { ckb, explorerTx, naira } from "@/lib/format";
 import { useHousehold } from "@/lib/household";
 
 const LIMITS_NAIRA = [50, 100, 200, 500, 1000, 2000];
-// As the api accepts. 200 CKB is also all a wallet's channel can hold.
+// As the api accepts.
 const MIN_CAP = 100_000_000n; // 1 CKB
-const MAX_CAP = 20_000_000_000n;
+const MAX_CAP = 20_000_000_000n; // 200 CKB
 
 export default function Settings() {
   const { profile } = useHousehold();

@@ -1,8 +1,8 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { appliances, households, meters, powerSessions, ticks, topups, users, type Db } from "@wattify/db";
 import {
-  RECEIPTS_PER_PAGE, type ApplianceBody, type ApplianceView, type HouseholdView, type LimitsBody, type Receipt,
-  type ReceiptDetail, type ReceiptsPage, type SessionReceipt, type TopupReceipt,
+  PAGE_SIZE, type ApplianceBody, type ApplianceView, type HouseholdView, type LimitsBody, type Receipt,
+  type Page, type ReceiptDetail, type SessionReceipt, type TopupReceipt,
 } from "@wattify/shared";
 import { and, count, desc, eq, exists, isNull, or, sql, type SQL } from "drizzle-orm";
 import { AuditService } from "../audit/audit.service.js";
@@ -72,10 +72,10 @@ export class HouseholdService {
   }
 
   /** Power sessions that cost something, and the agent top-ups that paid for them: page `page` (from 1), newest first. */
-  async receipts(userId: string, page: number): Promise<ReceiptsPage> {
+  async receipts(userId: string, page: number): Promise<Page<Receipt>> {
     const household = await householdOf(this.db, userId);
     // Both lists are newest first, so the first `end` of each hold every receipt up to this page.
-    const end = page * RECEIPTS_PER_PAGE;
+    const end = page * PAGE_SIZE;
     const ofHousehold = and(eq(powerSessions.householdId, household.id), this.costs());
     const succeeded = and(eq(topups.householdId, household.id), eq(topups.status, "succeeded"));
     const [sessions, credits, [s], [t]] = await Promise.all([
@@ -99,7 +99,7 @@ export class HouseholdService {
     ];
     const time = (r: Receipt) => (r.kind === "session" ? r.startedAt : r.createdAt);
     receipts.sort((a, b) => time(b).localeCompare(time(a)));
-    return { receipts: receipts.slice(end - RECEIPTS_PER_PAGE, end), total: s.n + t.n };
+    return { items: receipts.slice(end - PAGE_SIZE, end), total: s.n + t.n };
   }
 
   async receipt(userId: string, sessionId: string): Promise<ReceiptDetail> {

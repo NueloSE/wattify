@@ -39,6 +39,7 @@ export interface Payment {
 /** The household's Fiber node, running in this page. Its only peer is the hub. */
 export class Wallet {
   private readonly paid = new Set<string>();
+  private unwatch?: () => void;
 
   private constructor(
     private readonly fiber: Fiber,
@@ -71,6 +72,7 @@ export class Wallet {
     const info = await fiber.nodeInfo();
     const wallet = new Wallet(fiber, config, OPERATOR_PUBKEY, info.pubkey, info.default_funding_lock_script.args);
     await wallet.connect();
+    wallet.stayConnected();
     return wallet;
   }
 
@@ -154,6 +156,7 @@ export class Wallet {
   }
 
   stop() {
+    this.unwatch?.();
     return this.fiber.stop();
   }
 
@@ -163,6 +166,22 @@ export class Wallet {
     if (!peers.some((p) => p.pubkey === this.config.hubPubkey)) {
       await this.fiber.connectPeer({ address: this.config.hubAddress, pubkey: this.config.hubPubkey });
     }
+  }
+
+  /**
+   * The hub can only pay this wallet (an agent's top-up) while it is connected. Browsers drop idle WebSockets
+   * and suspend background tabs, so reconnect on a timer and as soon as the page or the network comes back.
+   */
+  private stayConnected() {
+    const reconnect = () => void this.connect().catch(() => {}); // the next check tries again
+    const timer = setInterval(reconnect, 10_000);
+    document.addEventListener("visibilitychange", reconnect);
+    window.addEventListener("online", reconnect);
+    this.unwatch = () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", reconnect);
+      window.removeEventListener("online", reconnect);
+    };
   }
 }
 

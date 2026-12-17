@@ -25,7 +25,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body className="bg-background text-foreground antialiased">
-        <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-8">
+        {/* Phone-width by default; a page marked data-wide (the operator dashboard) gets the full desk. */}
+        <main className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-8 has-[[data-wide]]:max-w-6xl">
           {children}
         </main>
       </body>

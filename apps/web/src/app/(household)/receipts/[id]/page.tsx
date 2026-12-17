@@ -1,14 +1,13 @@
 "use client";
 
-import { forwardFee, RECEIPTS_PER_PAGE, type FiberConfig, type ReceiptDetail, type Tariff } from "@wattify/shared";
+import { forwardFee, PAGE_SIZE, type FiberConfig, type ReceiptDetail, type Tariff } from "@wattify/shared";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { useState } from "react";
 import { card } from "@/components/button";
+import { CopyHash } from "@/components/copy-hash";
 import { Alert, Skeleton } from "@/components/header";
-import { CheckIcon, CopyIcon } from "@/components/icons";
 import { pageOf, Pager } from "@/components/pager";
-import { ckb, dateTime, duration, energy, naira, shortHash, wh } from "@/lib/format";
+import { ckb, dateTime, duration, energy, naira, wh } from "@/lib/format";
 import { useHousehold } from "@/lib/household";
 import { useApi } from "@/lib/use-api";
 
@@ -39,9 +38,9 @@ export default function ReceiptPage() {
 
 function Receipt({ detail, hubFeeMillionths, tariff }: { detail: ReceiptDetail; hubFeeMillionths: number; tariff: Tariff }) {
   const { session, payments } = detail;
-  const pages = Math.ceil(payments.length / RECEIPTS_PER_PAGE);
+  const pages = Math.ceil(payments.length / PAGE_SIZE);
   const page = Math.min(pageOf(useSearchParams().get("page")), Math.max(pages, 1));
-  const shown = payments.slice((page - 1) * RECEIPTS_PER_PAGE, page * RECEIPTS_PER_PAGE);
+  const shown = payments.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const paid = BigInt(session.paidShannon);
   // The wallet budgets each payment exactly the hub's forwarding fee, so the fee follows from the amounts.
   const fee = payments.reduce((sum, p) => sum + forwardFee(BigInt(p.amountShannon), hubFeeMillionths), 0n);
@@ -94,25 +93,5 @@ function Receipt({ detail, hubFeeMillionths, tariff }: { detail: ReceiptDetail; 
         </div>
       </section>
     </>
-  );
-}
-
-function CopyHash({ hash }: { hash: string }) {
-  const [copied, setCopied] = useState(false);
-  async function copy() {
-    await navigator.clipboard.writeText(hash);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  }
-  return (
-    <button
-      type="button"
-      onClick={copy}
-      aria-label={copied ? "Copied" : `Copy payment hash ${hash}`}
-      className="-mr-2 inline-flex min-h-10 items-center gap-2 rounded-lg px-2 font-mono text-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      {shortHash(hash)}
-      {copied ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
-    </button>
   );
 }

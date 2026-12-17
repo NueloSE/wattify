@@ -64,6 +64,13 @@ export const ApplianceBody = z.object({
 });
 export type ApplianceBody = z.infer<typeof ApplianceBody>;
 
+/**
+ * The operator's price for energy; the naira-per-CKB demo rate stays as it is. Up to ₦500/kWh, a block at
+ * the full 1,000 W still buys more than one 5 s tick within the 0.1 CKB per-payment cap.
+ */
+export const TariffBody = z.object({ nairaPerKwh: z.number().int().min(50).max(500) });
+export type TariffBody = z.infer<typeof TariffBody>;
+
 export const TopupBody = z.object({
   householdId: z.uuid(),
   naira: z.number().int().min(50).max(20_000),
@@ -161,10 +168,11 @@ export interface TopupReceipt {
 
 export type Receipt = SessionReceipt | TopupReceipt;
 
-export const RECEIPTS_PER_PAGE = 20;
+export const PAGE_SIZE = 20;
 
-export interface ReceiptsPage {
-  receipts: Receipt[];
+/** One page of a list, newest first, and how many items the whole list has. */
+export interface Page<T> {
+  items: T[];
   total: number;
 }
 
@@ -191,8 +199,79 @@ export interface AgentHousehold {
   id: string;
   name: string;
   meter: string | null;
-  /** The household's wallet has a ready channel with the hub. */
-  canTopUp: boolean;
+  /** The most the household's wallet can take now: the hub's side of their channel; null when not set up. */
+  roomShannon: string | null;
+  /** Their wallet is connected to the hub: it runs in their browser, so the app must be open to receive. */
+  online: boolean;
+}
+
+export interface AgentSummary {
+  /** This agent's top-ups today (Lagos time). */
+  topups: number;
+  naira: number;
+  /** Routing fees the hub earned forwarding household payments: today and all time. */
+  feesTodayShannon: string;
+  feesShannon: string;
+  hubFeeMillionths: number;
+  tariff: Tariff;
+}
+
+// Operator dashboard.
+
+export interface OperatorOverview {
+  meters: number;
+  metersOn: number;
+  sessions: number;
+  /** Paid energy today (Lagos time). */
+  energyTodayMwh: number;
+  paidTodayShannon: string;
+  paymentsToday: number;
+  /** The operator's side of its channels with the hub: what a cash-out sends on-chain. */
+  revenueShannon: string;
+  tariff: Tariff;
+}
+
+export interface OperatorMeter {
+  id: string;
+  name: string;
+  household: string | null;
+  powerOn: boolean;
+  watts: number;
+  appliances: string[];
+  creditMwh: number;
+  totalMwh: number;
+}
+
+export interface OperatorPayment {
+  id: number;
+  paymentHash: string;
+  amountShannon: string;
+  energyMwh: number;
+  paidAt: string;
+  household: string;
+  meter: string;
+}
+
+export interface TariffView extends Tariff {
+  effectiveFrom: string;
+}
+
+export interface OperatorChannel {
+  channelId: string;
+  /** fnn's state name: ChannelReady, ShuttingDown, Closed, or a step of opening. */
+  state: string;
+  /** The operator's side: revenue. */
+  localShannon: string;
+  /** The hub's side: how much more can still be paid to the operator through this channel. */
+  remoteShannon: string;
+  createdAt: string;
+  closeTx: string | null;
+}
+
+export interface OperatorChannels {
+  channels: OperatorChannel[];
+  /** A cash-out in progress: a new channel opening, or the old one closing. */
+  cashout: { state: "opening" | "closing" | "failed"; error?: string } | null;
 }
 
 export interface TopupView {

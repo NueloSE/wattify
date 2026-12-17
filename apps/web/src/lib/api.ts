@@ -20,5 +20,7 @@ export async function api<T>(path: string, body?: unknown, method = body === und
     const error = await res.json().catch(() => null);
     throw new ApiError(res.status, error?.message ?? res.statusText);
   }
-  return res.status === 204 ? (undefined as T) : res.json();
+  // 202 and 204 come without a body.
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }

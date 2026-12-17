@@ -4,7 +4,7 @@ import {
 } from "@nestjs/common";
 import { appliances, households, meters, powerSessions, ticks, type Db } from "@wattify/db";
 import {
-  costShannons, MAX_LOAD_W, totalWatts, type ApplianceView, type BlockInvoice, type SessionView, type Tariff,
+  costShannons, energyMwh as energyFor, MAX_LOAD_W, totalWatts, type ApplianceView, type BlockInvoice, type SessionView, type Tariff,
 } from "@wattify/shared";
 import { and, count, eq, inArray, sum } from "drizzle-orm";
 import { AuditService } from "../audit/audit.service.js";
@@ -166,9 +166,12 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     const seconds = Math.min(TARGET_S - creditMwh / mwhPerSecond, MAX_BLOCK_S);
     if (seconds < MIN_BLOCK_S) return null;
 
-    const energyMwh = Math.ceil(seconds * mwhPerSecond);
+    // At a high load and tariff a block covers fewer seconds, so it never costs more than the per-payment cap.
+    const energyMwh = Math.min(
+      Math.ceil(seconds * mwhPerSecond),
+      Number(energyFor(session.capPerPayment, session.tariff)),
+    );
     const amount = costShannons(BigInt(energyMwh), session.tariff);
-    if (amount > session.capPerPayment) throw new ConflictException("This payment is above your per-payment cap");
     if (session.committedShannon + amount > session.capPerSession) {
       throw new ConflictException("This session reached its spending cap");
     }

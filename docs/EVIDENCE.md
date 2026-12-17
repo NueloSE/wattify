@@ -98,3 +98,18 @@ PASS in 279 s.
 | Receipt | "Light bulb, Fan, TV, Radio", 4.15 Wh, ₦1.32 + ₦0.01 fee, 22 payments on 2 pages |
 | Spending limit | ₦5,000 refused ("from ₦10 to ₦2,000"); ₦2,000 saved |
 | Cash out | tx `0xd77cb4661bcd726ecdc4d5851e8159c52cf8906260bafaf34f146a7aa2ed94a0` |
+
+## 2026-12-17 · Phase 4 · agent console and operator dashboard (headless Chrome via the tunnel; operator 1280×900, agent 390×844)
+`e2e/phase4.mjs` (outside the repo), PASS in 311 s. The household pays from the household simulator
+node (Fan + TV, 130 W), so the operator sees a home paying every 5 s.
+
+| Step | Result |
+|---|---|
+| Agent top-up | found "Sim 4094" by name; wallet room shown (up to ₦904, so the ₦1,000 chip was off); preview "= 10.00 CKB at ₦10 per CKB"; confirm; "Sent ₦100" 1.4 s after the tap, with its payment hash. Today card after: ₦100 cash, 1 top-up, hub fees ₦0.11 |
+| Every payment live, with its hash | 9 of 9 payments the household made showed on the dashboard; median 2.4 s, max 2.7 s from the payer seeing Success to the row on screen (the dashboard polls every 2 s; quick tunnels buffer server-sent events) |
+| Meters | Home 11 · Sim 4094 "Fan and TV", 130 W live; the other 10 meters off with their totals |
+| Tariff | ₦320 saved, ₦900 refused ("from ₦50 to ₦500"), back to ₦300; running sessions keep their start price |
+| Cash-out while a home keeps paying | hub opened a new 1,000 CKB channel first, then the old one closed cooperatively; 175 s from the tap to the transaction; 33 payments during the switch, 0 failed |
+| On chain | tx `0x3902704ed60e5d980952098517ff6ded215bb7cb71ed3df4af4b8885f648f526`, committed in block 23,418,211: 101.30723472 CKB to the operator's own lock (the 100 CKB it locked when the channel opened, plus 1.30724 CKB of revenue), 998.69 CKB back to the hub |
+| Second cash-out | after a fix (the dashboard misread the api's empty 202 reply as an error, though the cash-out ran): no error shown, done in 134 s, tx `0xa49508329d792e34c678cb9caeb5c7c129f27090a2e8fb4d9314dfb9d869fcc7` committed, 100.09644472 CKB to the operator (0.09645 CKB of revenue) |
+| Wallet offline at top-up time | found on a Safari test: the hub cannot pay a household's browser wallet while it is disconnected, and the agent saw "Internal server error". Now the agent's list shows **Offline**, a top-up is refused with "…wallet is offline. Ask them to open Wattify", and an open app reconnects on its own. `e2e/offline.mjs`: hub dropped a fresh wallet; refused (409) at once; back online 10.1 s later; ₦100 then sent in 2.0 s and shown on the phone |

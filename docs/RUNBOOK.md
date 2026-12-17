@@ -30,9 +30,12 @@ from `.env`. Each new household takes the next free meter, or a new one once all
    sends a refundable 170 CKB deposit and the hub opens a 200 CKB channel, 1–3 minutes with the screen
    open. Each household gets a simulated meter (`Home N`); the screen shows the name and meter to give
    the agent.
-2. **Agent** (laptop or a second phone): create an account with `AGENT_INVITE_CODE`, choose the
-   household, enter the cash taken (₦50 = 5 CKB at the demo rate), **Send top-up**. The household's
-   balance updates within a few seconds.
+2. **Agent** (`/agent`, laptop or a second phone): create an account with `AGENT_INVITE_CODE`, find the
+   household by name or meter, pick the cash taken (the CKB it becomes shows below; a wallet holds at
+   most about 100 CKB, ₦1,000 at the demo rate), **Review top-up**, **Send**. The household's balance
+   updates within a few seconds; the console shows the payment hash and how long it took. The wallet
+   runs in the household's browser, so it can only receive while the app is open: the agent's list
+   shows **Offline** until it is. An open app reconnects to the hub within 10 s of a drop.
 3. **Household**: choose one or more appliances, **Turn power on**, and switch appliances on or off
    while it runs (up to 1,000 W at once). **+ Add your own** adds an appliance by name and watts; every
    household starts with five. The phone pays every 5 s while the app is open, on any tab; when
@@ -51,6 +54,17 @@ the treasury balance.
 Test accounts whose passkey is gone (browser data cleared, tunnel hostname changed) leave a channel
 on the hub. Close it so the hub's 200 CKB returns (after the on-chain delay):
 `list_channels` on the hub for the household's pubkey, then `shutdown_channel` with `"force": true`.
+
+## Agent console and operator dashboard
+- **Agent** (`/agent`): today's cash taken and top-ups, the fees the hub earned (1% of every household
+  payment it carries), the top-up flow above, and recent top-ups with their payment hashes. One hub serves
+  every agent in the demo, so all agents see the same fees.
+- **Operator** (`/operator`, register with `OPERATOR_INVITE_CODE`; best on a laptop): today's energy and
+  payments, every paid block with its hash as it arrives (refreshes every 2 s), meters with live load,
+  the tariff (₦50 to ₦500 per kWh; applies to sessions that start after the change), and the channels.
+- **Operator cash-out**: the hub first opens a new 1,000 CKB channel to the operator, so households keep
+  paying; once it is ready the old channel closes cooperatively and the operator's side goes to the
+  operator node's CKB address. The explorer link shows on the channel. About 2–3 minutes in all.
 
 ## Status
 ```bash

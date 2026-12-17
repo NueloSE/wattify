@@ -10,6 +10,7 @@ import { HealthController } from "./health/health.controller.js";
 import { HouseholdModule } from "./household/household.module.js";
 import { MetersModule } from "./meters/meters.module.js";
 import { OnboardingModule } from "./onboarding/onboarding.module.js";
+import { OperatorModule } from "./operator/operator.module.js";
 
 @Global()
 @Module({ providers: [{ provide: ENV, useFactory: () => loadEnv(process.env) }], exports: [ENV] })
@@ -18,7 +19,7 @@ class EnvModule {}
 @Module({
   imports: [
     EnvModule, DbModule, AuditModule, FiberModule, AuthModule, MetersModule, OnboardingModule, BillingModule,
-    AgentModule, HouseholdModule,
+    AgentModule, HouseholdModule, OperatorModule,
   ],
   controllers: [HealthController],
 })

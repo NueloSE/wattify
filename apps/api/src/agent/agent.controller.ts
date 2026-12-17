@@ -15,6 +15,11 @@ export class AgentController {
     return this.agent.households();
   }
 
+  @Get("summary")
+  summary(@CurrentUser() user: SessionUser) {
+    return this.agent.summary(user.id);
+  }
+
   @Get("topups")
   recent(@CurrentUser() user: SessionUser) {
     return this.agent.recent(user.id);

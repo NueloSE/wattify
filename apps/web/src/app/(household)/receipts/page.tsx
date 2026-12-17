@@ -1,6 +1,6 @@
 "use client";
 
-import { RECEIPTS_PER_PAGE, type Receipt, type ReceiptsPage, type Tariff } from "@wattify/shared";
+import { PAGE_SIZE, type Page, type Receipt, type Tariff } from "@wattify/shared";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -26,7 +26,7 @@ export default function ReceiptsPage() {
 function Receipts() {
   const { profile } = useHousehold();
   const page = pageOf(useSearchParams().get("page"));
-  const receipts = useApi<ReceiptsPage>(`/receipts?page=${page}`);
+  const receipts = useApi<Page<Receipt>>(`/receipts?page=${page}`);
   const tariff = profile.data?.tariff;
 
   return (
@@ -51,7 +51,7 @@ function Receipts() {
       ) : (
         <>
           <ul className={`${card} divide-y divide-border py-1`}>
-            {receipts.data.receipts.map((r) => (
+            {receipts.data.items.map((r) => (
               <li key={`${r.kind}-${r.id}`}>
                 <Row receipt={r} tariff={tariff} />
               </li>
@@ -59,7 +59,7 @@ function Receipts() {
           </ul>
           <Pager
             page={page}
-            pages={Math.ceil(receipts.data.total / RECEIPTS_PER_PAGE)}
+            pages={Math.ceil(receipts.data.total / PAGE_SIZE)}
             href={(n) => `/receipts?page=${n}`}
           />
         </>

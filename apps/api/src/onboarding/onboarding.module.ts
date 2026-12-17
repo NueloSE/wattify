@@ -4,5 +4,10 @@ import { OnboardingController } from "./onboarding.controller.js";
 import { OnboardingService } from "./onboarding.service.js";
 import { Treasury } from "./treasury.js";
 
-@Module({ imports: [AuthModule], controllers: [OnboardingController], providers: [OnboardingService, Treasury] })
+@Module({
+  imports: [AuthModule],
+  controllers: [OnboardingController],
+  providers: [OnboardingService, Treasury],
+  exports: [OnboardingService],
+})
 export class OnboardingModule {}

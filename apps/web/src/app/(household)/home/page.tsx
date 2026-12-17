@@ -124,6 +124,7 @@ function Balance({ balance, tariff, watts }: { balance: bigint; tariff: Tariff; 
             Tell them: <span className="font-semibold">{user.displayName}</span>
             {profile.data?.meter && <> · {profile.data.meter}</>}
           </p>
+          <p className="mt-1 text-sm">Keep this page open until the money arrives.</p>
         </div>
       )}
     </section>
