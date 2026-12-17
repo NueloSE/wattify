@@ -45,3 +45,29 @@ Browser node with passkey-derived keys: 10/10 payments of 0.01 CKB to the operat
 Household node `03dd829dd29ab904f6e0aa1b66abd7705f46ebb5fa2b0bd7837984ac5ae223837f`.
 Last payment hash (from the page log): `0x0c28733cf66310020638596f53a8b420d88972c1ae0343…`.
 **Phase 0 decision: GO with browser-held keys.**
+
+## 2026-12-17 · Phase 2 · household app in a browser (headless Chrome, virtual passkey with PRF, via the tunnel)
+The full product path, with the Fiber node running in the page: sign up (the passkey derives the wallet
+keys) → **Set up wallet** (treasury deposit, hub channel) → agent top-up from the agent page → 60 s of
+power for a 50 W fan, paid every tick.
+
+| | |
+|---|---|
+| Deposit tx (170 CKB) | `0x31d7d05c3ab976c3eb760f2ca500116942b75a1665f581e8ea49adf27ee225b9` |
+| Channel ready | about 96 s after **Set up wallet** |
+| Agent top-up (₦50 → 5 CKB, keysend) | `0x01b39f9c7c75480c9e9c476e3eef2485356856dffe58c3f9882662de9b501799` |
+| Payments | 12 in 60 s, about 1 s each (in-page node through the tunnel); power on throughout |
+| Last payment | `0x93111cef05ac2fa2f66681249f1033dd828e46d2693f77c69f6ae79854ea0a25` |
+
+## 2026-12-17 · Phase 2 acceptance · 10-minute session (household simulator node)
+Session `99491e40-cf0f-4a33-9041-3875492d7f0f`, 50 W fan. The api quotes a block every 5 s that tops
+credit up to 9 s of load; the household checks each invoice (operator pubkey, amount, cap, expiry, hash)
+and pays it through the hub as trampoline. Credit is added only when the operator node reports `Paid`.
+
+| Criterion | Result |
+|---|---|
+| Ticks every 5 s for 10 minutes | 120 invoices, 120 paid, 0 unpaid; power on throughout; median payment 130 ms, max 241 ms |
+| Power off after payments stop | 5.8 s after the missed payment was due. The 9 s credit target keeps power steady on a phone, where an invoice, payment and confirmation take about 3 s |
+| Energy billed = energy deducted | billed 8,358 mWh = used 8,371 mWh + credit change −13 mWh; difference 0 mWh. The last second before cut-off is owed as negative credit and paid by the next purchase |
+| Paid | 0.25074 CKB to the operator, plus exactly the hub's 1% |
+| First / last payment | `0x1579ca0fe4f9ce6a245f1de7e5d89d7ddb8299636476f28e94b298d247262fc4` / `0xabbcc4bed8995adacf5997b55ef13dcfb543d2f54335e9dc9db086668ceda4d8` |

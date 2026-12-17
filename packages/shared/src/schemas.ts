@@ -39,11 +39,24 @@ export const AuthenticationBody = credential.extend({
 });
 export type AuthenticationBody = z.infer<typeof AuthenticationBody>;
 
-export const PowerBody = z.object({
-  on: z.boolean(),
-  appliance: z.enum(Object.keys(APPLIANCES) as [Appliance, ...Appliance[]]),
+const appliance = z.enum(Object.keys(APPLIANCES) as [Appliance, ...Appliance[]]);
+
+export const StartSessionBody = z.object({ appliance });
+export type StartSessionBody = z.infer<typeof StartSessionBody>;
+
+/** A household asks the hub for a channel to its browser node. */
+export const ChannelBody = z.object({
+  pubkey: z.string().regex(/^0[23][0-9a-f]{64}$/),
+  // Args of the node's standard secp256k1 funding lock; the api builds the lock itself.
+  lockArgs: z.string().regex(/^0x[0-9a-f]{40}$/),
 });
-export type PowerBody = z.infer<typeof PowerBody>;
+export type ChannelBody = z.infer<typeof ChannelBody>;
+
+export const TopupBody = z.object({
+  householdId: z.uuid(),
+  naira: z.number().int().min(50).max(20_000),
+});
+export type TopupBody = z.infer<typeof TopupBody>;
 
 export type Role = "household" | "agent" | "operator";
 
@@ -62,4 +75,50 @@ export interface MeterReading {
   creditMwh: number;
   totalMwh: number;
   at: number;
+}
+
+// Api responses. Amounts are strings because JSON has no bigint.
+
+export interface FiberConfig {
+  hubAddress: string;
+  hubPubkey: string;
+  hubFeeMillionths: number;
+}
+
+export interface OnboardingStatus {
+  state: "none" | "depositing" | "opening" | "ready" | "failed";
+  error?: string;
+}
+
+export interface SessionView {
+  id: string;
+  appliance: Appliance;
+  startedAt: string;
+  paidShannon: string;
+  payments: number;
+}
+
+export interface BlockInvoice {
+  invoice: string;
+  paymentHash: string;
+  amountShannon: string;
+  energyMwh: number;
+}
+
+export interface AgentHousehold {
+  id: string;
+  name: string;
+  meter: string | null;
+  /** The household's wallet has a ready channel with the hub. */
+  canTopUp: boolean;
+}
+
+export interface TopupView {
+  id: number;
+  household: string;
+  naira: number;
+  amountShannon: string;
+  paymentHash: string;
+  status: "succeeded" | "failed";
+  createdAt: string;
 }

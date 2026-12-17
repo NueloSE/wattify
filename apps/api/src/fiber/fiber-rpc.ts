@@ -15,5 +15,7 @@ export class FiberRpc {
   }
 }
 
+export const hex = (n: bigint | number) => `0x${n.toString(16)}`;
+
 export const HUB = Symbol("HUB");
 export const OPERATOR = Symbol("OPERATOR");

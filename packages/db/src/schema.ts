@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  bigint, bigserial, boolean, customType, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid,
+  bigint, bigserial, customType, integer, jsonb, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Uint8Array<ArrayBuffer>; driverData: Buffer }>({
@@ -15,6 +15,10 @@ const mwh = (name: string) => bigint(name, { mode: "bigint" });
 
 export const role = pgEnum("role", ["household", "agent", "operator"]);
 export const meterAdapter = pgEnum("meter_adapter", ["simulated", "shelly"]);
+export const sessionStatus = pgEnum("session_status", ["active", "ended"]);
+export const tickStatus = pgEnum("tick_status", ["pending", "paid", "expired"]);
+export const paymentStatus = pgEnum("payment_status", ["succeeded", "failed"]);
+const at = (name: string) => timestamp(name, { withTimezone: true });
 
 /** One account per passkey; the passkey also derives a household's wallet keys in the browser. */
 export const users = pgTable("users", {
@@ -34,6 +38,9 @@ export const households = pgTable("households", {
   userId: uuid("user_id").notNull().unique().references(() => users.id),
   capPerPayment: shannons("cap_per_payment").notNull().default(sql`10000000`), // 0.1 CKB
   capPerSession: shannons("cap_per_session").notNull().default(sql`500000000`), // 5 CKB
+  // The one treasury deposit that funds the household's channel reserve (PLAN §4.3).
+  depositTx: text("deposit_tx"),
+  depositAt: at("deposit_at"),
 });
 
 export const meters = pgTable("meters", {
@@ -60,4 +67,48 @@ export const auditLog = pgTable("audit_log", {
   entity: text("entity"),
   details: jsonb("details").notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Power on a household's meter, bought block by block while the household's browser keeps paying. */
+export const powerSessions = pgTable(
+  "power_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id").notNull().references(() => households.id),
+    meterId: uuid("meter_id").notNull().references(() => meters.id),
+    appliance: text("appliance").notNull(),
+    status: sessionStatus("status").notNull().default("active"),
+    startTotalMwh: mwh("start_total_mwh").notNull(),
+    energyMwh: mwh("energy_mwh"), // used during the session, set when it ends
+    endReason: text("end_reason"),
+    startedAt: at("started_at").notNull().defaultNow(),
+    endedAt: at("ended_at"),
+  },
+  (t) => [uniqueIndex("one_active_session").on(t.householdId).where(sql`${t.status} = 'active'`)],
+);
+
+/** One block invoice on the operator node. Only `paid` (operator reports Paid) adds credit. */
+export const ticks = pgTable("ticks", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  sessionId: uuid("session_id").notNull().references(() => powerSessions.id),
+  paymentHash: text("payment_hash").notNull().unique(),
+  invoice: text("invoice").notNull(),
+  amountShannon: shannons("amount_shannon").notNull(),
+  energyMwh: mwh("energy_mwh").notNull(),
+  status: tickStatus("status").notNull().default("pending"),
+  createdAt: at("created_at").notNull().defaultNow(),
+  expiresAt: at("expires_at").notNull(),
+  paidAt: at("paid_at"),
+});
+
+/** Cash an agent took, sent to the household over Fiber by the hub (keysend). */
+export const topups = pgTable("topups", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  agentId: uuid("agent_id").notNull().references(() => users.id),
+  householdId: uuid("household_id").notNull().references(() => households.id),
+  naira: integer("naira").notNull(),
+  amountShannon: shannons("amount_shannon").notNull(),
+  paymentHash: text("payment_hash").notNull().unique(),
+  status: paymentStatus("status").notNull(),
+  createdAt: at("created_at").notNull().defaultNow(),
 });

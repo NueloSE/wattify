@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { button } from "@/components/button";
+import { homeFor } from "@/lib/account";
 import { passkeyError, signIn } from "@/lib/passkey";
+import { unlockWallet } from "@/lib/wallet";
 
 export default function Login() {
   const router = useRouter();
@@ -15,8 +17,9 @@ export default function Login() {
     setBusy(true);
     setError(undefined);
     try {
-      await signIn();
-      router.replace("/home");
+      const { user, keys } = await signIn();
+      if (keys) void unlockWallet(keys, user.id);
+      router.replace(homeFor(user));
     } catch (err) {
       setError(passkeyError(err));
       setBusy(false);

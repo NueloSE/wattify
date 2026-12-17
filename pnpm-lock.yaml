@@ -10,6 +10,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@ckb-ccc/core':
+        specifier: ^1.25.0
+        version: 1.25.0(typescript@6.0.3)(zod@4.6.7)
       '@nestjs/common':
         specifier: ^12.0.1
         version: 12.7.2(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -74,6 +77,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@nervosnetwork/fiber-js':
+        specifier: 0.10.1
+        version: 0.10.1
       '@simplewebauthn/browser':
         specifier: ^14.2.0
         version: 14.2.0
@@ -89,6 +95,9 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
     devDependencies:
       '@tailwindcss/postcss':
         specifier: ^4.3.5
@@ -3359,6 +3368,25 @@ snapshots:
       - utf-8-validate
       - zod
 
+  '@ckb-ccc/core@1.25.0(typescript@6.0.3)(zod@4.6.7)':
+    dependencies:
+      '@joyid/ckb': 1.1.4(typescript@6.0.3)(zod@4.6.7)
+      '@noble/ciphers': 2.5.0
+      '@noble/curves': 2.5.0
+      '@noble/hashes': 2.5.0
+      bech32: 2.0.0
+      bs58check: 4.0.0
+      ethers: 6.17.0
+      isomorphic-ws: 5.0.0(ws@8.23.3)
+      uint8array-extras: 1.6.0
+      ws: 8.23.3
+    transitivePeerDependencies:
+      - bufferutil
+      - encoding
+      - typescript
+      - utf-8-validate
+      - zod
+
   '@ckb-ccc/core@1.25.0(typescript@7.0.2)':
     dependencies:
       '@joyid/ckb': 1.1.4(typescript@7.0.2)
@@ -3877,6 +3905,17 @@ snapshots:
       - typescript
       - zod
 
+  '@joyid/ckb@1.1.4(typescript@6.0.3)(zod@4.6.7)':
+    dependencies:
+      '@joyid/common': 0.2.2(typescript@6.0.3)(zod@4.6.7)
+      '@nervosnetwork/ckb-sdk-utils': 0.109.5
+      cross-fetch: 4.0.0
+      uncrypto: 0.1.3
+    transitivePeerDependencies:
+      - encoding
+      - typescript
+      - zod
+
   '@joyid/ckb@1.1.4(typescript@7.0.2)':
     dependencies:
       '@joyid/common': 0.2.2(typescript@7.0.2)
@@ -3891,6 +3930,14 @@ snapshots:
   '@joyid/common@0.2.2(typescript@5.9.3)':
     dependencies:
       abitype: 0.8.7(typescript@5.9.3)
+      type-fest: 4.6.0
+    transitivePeerDependencies:
+      - typescript
+      - zod
+
+  '@joyid/common@0.2.2(typescript@6.0.3)(zod@4.6.7)':
+    dependencies:
+      abitype: 0.8.7(typescript@6.0.3)(zod@4.6.7)
       type-fest: 4.6.0
     transitivePeerDependencies:
       - typescript
@@ -4636,6 +4683,12 @@ snapshots:
     dependencies:
       typescript: 5.9.3
 
+  abitype@0.8.7(typescript@6.0.3)(zod@4.6.7):
+    dependencies:
+      typescript: 6.0.3
+    optionalDependencies:
+      zod: 4.6.7
+
   abitype@0.8.7(typescript@7.0.2):
     dependencies:
       typescript: 7.0.2
@@ -4682,7 +4735,7 @@ snapshots:
 
   async-mutex@0.5.0:
     dependencies:
-      tslib: 2.7.0
+      tslib: 2.9.1
 
   balanced-match@4.0.4: {}
 

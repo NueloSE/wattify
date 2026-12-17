@@ -4,5 +4,5 @@ import { MeterEngine } from "./meter-engine.js";
 import { MeterStore } from "./meter-store.js";
 import { MetersController } from "./meters.controller.js";
 
-@Module({ imports: [AuthModule], controllers: [MetersController], providers: [MeterEngine, MeterStore] })
+@Module({ imports: [AuthModule], controllers: [MetersController], providers: [MeterEngine, MeterStore], exports: [MeterEngine] })
 export class MetersModule {}

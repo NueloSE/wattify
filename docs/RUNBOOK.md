@@ -15,14 +15,32 @@ The Phase 0 spike page instead: `APP_PORT=5173 pnpm tunnels`, then `pnpm spike`.
 
 ## First setup
 ```bash
+nvm use                             # Node 22 (.nvmrc)
 pnpm install
 pnpm build                          # shared packages, api and web
 pnpm --filter @wattify/db migrate   # schema on Neon
-pnpm --filter @wattify/db seed      # tariff and five simulated meters
+pnpm --filter @wattify/db seed      # tariff and five simulated meters (no credit)
 pnpm test
 ```
 Agent and operator accounts: register at `/join` with `AGENT_INVITE_CODE` or `OPERATOR_INVITE_CODE`
 from `.env`. Each new household takes the next free meter.
+
+## Paying for power (Phase 2)
+1. **Household** (phone, app URL): **Create account**, then **Set up wallet**. The treasury sends a
+   refundable 170 CKB deposit and the hub opens a 200 CKB channel: 1–3 minutes, keep the screen open.
+2. **Agent** (laptop or a second phone): create an account with `AGENT_INVITE_CODE`, choose the
+   household, enter the cash taken (₦50 = 5 CKB at the demo rate), **Send top-up**.
+3. **Household**: choose an appliance, **Turn power on**. The phone pays every 5 s, so keep the app
+   open; when payments stop (power off, app closed, no balance) the meter cuts power within about 5 s.
+   An idle session ends after 60 s.
+
+After a reload the wallet is locked: **Unlock wallet** asks for the passkey again.
+Each household gets one treasury deposit; at most `DEPOSITS_PER_DAY` per day. `pnpm treasury` shows
+the treasury balance.
+
+Test accounts whose passkey is gone (browser data cleared, tunnel hostname changed) leave a channel
+on the hub. Close it so the hub's 200 CKB returns (after the on-chain delay):
+`list_channels` on the hub for the household's pubkey, then `shutdown_channel` with `"force": true`.
 
 ## Status
 ```bash

@@ -35,5 +35,5 @@ export function useMeter() {
     };
   }, []);
 
-  return { reading, setReading, error };
+  return { reading, error };
 }

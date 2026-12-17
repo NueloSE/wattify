@@ -1,4 +1,3 @@
-import { ConflictException } from "@nestjs/common";
 import type { AuditService } from "../audit/audit.service.js";
 import { MeterEngine } from "./meter-engine.js";
 import type { MeterStore } from "./meter-store.js";
@@ -23,7 +22,8 @@ describe("MeterEngine", () => {
   it("switches power off when the prepaid credit runs out", async () => {
     // 1 Wh of credit runs a 10 W bulb for about 360 s.
     const { engine, saved, actions } = setup(1000n);
-    await engine.setPower(ID, true, "bulb", "user-1");
+    await engine.setLoad(ID, "bulb");
+    expect(await engine.switchOn(ID)).toBe(true);
 
     let seconds = 0;
     while ((await engine.snapshot(ID)).powerOn && seconds < 600) {
@@ -34,18 +34,21 @@ describe("MeterEngine", () => {
 
     const reading = await engine.snapshot(ID);
     expect(reading.powerOn).toBe(false);
-    expect(reading.creditMwh).toBe(0);
-    // The last second is metered in full, so it may overrun the credit by up to 3 mWh (10.5 W × 1 s).
-    expect(reading.totalMwh).toBeGreaterThanOrEqual(1000);
-    expect(reading.totalMwh).toBeLessThanOrEqual(1003);
+    // The last second is metered in full: up to 3 mWh (10.5 W × 1 s) past the credit, owed as negative credit.
+    expect(reading.creditMwh).toBeLessThanOrEqual(0);
+    expect(reading.creditMwh).toBeGreaterThanOrEqual(-3);
+    expect(Math.abs(reading.totalMwh + reading.creditMwh - 1000)).toBeLessThanOrEqual(1);
     expect(seconds).toBeGreaterThan(330);
     expect(seconds).toBeLessThan(390);
-    expect(saved.at(-1)).toBe(0n);
-    expect(actions).toEqual(["meter.on", "meter.off"]);
+    expect(saved.at(-1)).toBeLessThanOrEqual(0n);
+    expect(actions).toEqual(["meter.off"]);
   });
 
-  it("refuses to switch on without credit", async () => {
+  it("stays off without credit and switches on once credit is added", async () => {
     const { engine } = setup(0n);
-    await expect(engine.setPower(ID, true, "fan", "user-1")).rejects.toBeInstanceOf(ConflictException);
+    await engine.setLoad(ID, "fan");
+    expect(await engine.switchOn(ID)).toBe(false);
+    await engine.addCredit(ID, 500);
+    expect(await engine.switchOn(ID)).toBe(true);
   });
 });

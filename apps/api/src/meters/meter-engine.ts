@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
 import { APPLIANCES, type Appliance, type MeterReading } from "@wattify/shared";
 import { concat, defer, filter, Subject, type Observable } from "rxjs";
 import { AuditService } from "../audit/audit.service.js";
@@ -21,12 +21,13 @@ interface Meter {
 }
 
 /**
- * Keeps each active meter's prepaid credit and switches it off when credit runs out.
- * Credit and totals live in memory and are saved every few seconds and on every switch;
- * after a restart every meter starts switched off. One api instance runs the engine.
+ * Keeps each meter's prepaid credit and switches it off when credit runs out. Billing decides
+ * when it switches on. Credit and totals live in memory and are saved every few seconds and on
+ * every switch; after a restart every meter starts switched off. One api instance runs the engine.
  */
 @Injectable()
 export class MeterEngine implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(MeterEngine.name);
   private readonly meters = new Map<string, Meter>();
   private readonly updates = new Subject<MeterReading>();
   private timer?: NodeJS.Timeout;
@@ -39,7 +40,7 @@ export class MeterEngine implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
-    this.timer = setInterval(() => void this.tick(), TICK_MS);
+    this.timer = setInterval(() => this.tick().catch((e: Error) => this.logger.error(e.message)), TICK_MS);
   }
 
   async onModuleDestroy() {
@@ -60,13 +61,36 @@ export class MeterEngine implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  async setPower(id: string, on: boolean, appliance: Appliance, actor: string) {
+  /** Simulation: the load the household switched on. A real meter measures whatever is plugged in. */
+  async setLoad(id: string, appliance: Appliance) {
     const meter = await this.meter(id);
-    if (on && meter.creditMwh <= 0) throw new ConflictException("No energy credit left");
     await meter.adapter.setLoad(APPLIANCES[appliance].watts);
-    await this.switch(meter, on);
-    meter.appliance = on ? appliance : null;
-    await this.audit.record(actor, on ? "meter.on" : "meter.off", id, { appliance });
+    meter.appliance = appliance;
+    this.publish(meter);
+  }
+
+  /** Switches on when there is credit; returns whether the power is on. */
+  async switchOn(id: string) {
+    const meter = await this.meter(id);
+    if (!meter.powerOn && meter.creditMwh > 0) {
+      await this.switch(meter, true);
+      this.publish(meter);
+    }
+    return meter.powerOn;
+  }
+
+  async switchOff(id: string) {
+    const meter = await this.meter(id);
+    if (meter.powerOn) {
+      await this.switch(meter, false);
+      this.publish(meter);
+    }
+  }
+
+  async addCredit(id: string, mwh: number) {
+    const meter = await this.meter(id);
+    meter.creditMwh += mwh;
+    await this.save(meter);
     this.publish(meter);
   }
 
@@ -82,9 +106,10 @@ export class MeterEngine implements OnModuleInit, OnModuleDestroy {
         const usedMwh = (totalWh - meter.lastWh) * 1000;
         meter.lastWh = totalWh;
         meter.watts = watts;
-        meter.creditMwh = Math.max(0, meter.creditMwh - usedMwh);
+        // Credit may dip below zero in the last second; the next purchase pays that back.
+        meter.creditMwh -= usedMwh;
         meter.totalMwh += usedMwh;
-        if (meter.creditMwh === 0) {
+        if (meter.creditMwh <= 0) {
           await this.switch(meter, false);
           await this.audit.record(null, "meter.off", meter.id, { reason: "credit exhausted" });
         } else if (persist) {
@@ -100,10 +125,7 @@ export class MeterEngine implements OnModuleInit, OnModuleDestroy {
   private async switch(meter: Meter, on: boolean) {
     await meter.adapter.setRelay(on);
     meter.powerOn = on;
-    if (!on) {
-      meter.watts = 0;
-      meter.appliance = null;
-    }
+    if (!on) meter.watts = 0;
     await this.save(meter);
   }
 
