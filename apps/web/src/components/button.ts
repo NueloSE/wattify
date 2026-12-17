@@ -18,3 +18,7 @@ export const button = (variant: keyof typeof variants = "primary", size: keyof t
   `${base} ${variants[variant]} ${sizes[size]}`;
 
 export const card = "rounded-2xl border border-border bg-surface p-5";
+
+export const input =
+  "min-h-12 w-full rounded-xl border border-border bg-background px-4 text-base " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";

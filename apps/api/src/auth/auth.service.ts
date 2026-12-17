@@ -3,8 +3,11 @@ import {
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from "@simplewebauthn/server";
-import { households, meters, users, type Db } from "@wattify/db";
-import type { AuthenticationBody, RegisterOptionsBody, RegistrationBody, Role, SessionUser } from "@wattify/shared";
+import { appliances, households, meters, users, type Db } from "@wattify/db";
+import {
+  DEFAULT_APPLIANCES, type AuthenticationBody, type RegisterOptionsBody, type RegistrationBody, type Role,
+  type SessionUser,
+} from "@wattify/shared";
 import { count, eq, isNull, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { AuditService } from "../audit/audit.service.js";
@@ -71,6 +74,7 @@ export class AuthService {
       });
       if (role !== "household") return;
       const [household] = await tx.insert(households).values({ userId }).returning({ id: households.id });
+      await tx.insert(appliances).values(DEFAULT_APPLIANCES.map((a) => ({ ...a, householdId: household.id })));
       // Demo: each new household takes a free simulated meter, or a new one once all are taken.
       // The lock keeps two sign-ups from taking the same meter or the same new name.
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext('meters'))`);

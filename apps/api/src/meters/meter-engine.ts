@@ -1,5 +1,5 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
-import { APPLIANCES, type Appliance, type MeterReading } from "@wattify/shared";
+import { totalWatts, type ApplianceView, type MeterReading } from "@wattify/shared";
 import { concat, defer, filter, Subject, type Observable } from "rxjs";
 import { AuditService } from "../audit/audit.service.js";
 import { SimulatedMeter } from "./meter-adapter.js";
@@ -17,7 +17,7 @@ interface Meter {
   lastWh: number;
   watts: number;
   powerOn: boolean;
-  appliance: Appliance | null;
+  appliances: string[];
 }
 
 /**
@@ -61,11 +61,11 @@ export class MeterEngine implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  /** Simulation: the load the household switched on. A real meter measures whatever is plugged in. */
-  async setLoad(id: string, appliance: Appliance) {
+  /** Simulation: what the household switched on. A real meter measures whatever is plugged in. */
+  async setLoad(id: string, load: ApplianceView[]) {
     const meter = await this.meter(id);
-    await meter.adapter.setLoad(APPLIANCES[appliance].watts);
-    meter.appliance = appliance;
+    await meter.adapter.setLoad(totalWatts(load));
+    meter.appliances = load.map((a) => a.name);
     this.publish(meter);
   }
 
@@ -142,7 +142,7 @@ export class MeterEngine implements OnModuleInit, OnModuleDestroy {
         lastWh: 0,
         watts: 0,
         powerOn: false,
-        appliance: null,
+        appliances: [],
       };
       this.meters.set(id, meter);
     }
@@ -158,7 +158,7 @@ export class MeterEngine implements OnModuleInit, OnModuleDestroy {
       meterId: meter.id,
       name: meter.name,
       powerOn: meter.powerOn,
-      appliance: meter.appliance,
+      appliances: meter.appliances,
       watts: Math.round(meter.watts * 10) / 10,
       creditMwh: Math.floor(meter.creditMwh),
       totalMwh: Math.round(meter.totalMwh),

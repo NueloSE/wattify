@@ -33,12 +33,14 @@ from `.env`. Each new household takes the next free meter, or a new one once all
 2. **Agent** (laptop or a second phone): create an account with `AGENT_INVITE_CODE`, choose the
    household, enter the cash taken (₦50 = 5 CKB at the demo rate), **Send top-up**. The household's
    balance updates within a few seconds.
-3. **Household**: choose an appliance, **Turn power on**. The phone pays every 5 s while the app is
-   open, on any tab; when payments stop (power off, app closed, no balance, spending limit reached) the
-   meter cuts power within about 5 s. An idle session ends after 60 s.
+3. **Household**: choose one or more appliances, **Turn power on**, and switch appliances on or off
+   while it runs (up to 1,000 W at once). **+ Add your own** adds an appliance by name and watts; every
+   household starts with five. The phone pays every 5 s while the app is open, on any tab; when
+   payments stop (power off, app closed, no balance, spending limit reached) the meter cuts power within
+   about 5 s. An idle session ends after 60 s.
 4. **Receipts** lists each session and top-up; a session shows its energy, the agent's fee and every
-   payment hash. **Settings** sets the spending limit per session (kept on the phone, which checks it
-   before each payment, and on the api) and **Cash out**, which closes the channel and sends balance and
+   payment hash, 20 to a page. **Settings** sets the spending limit per session, ₦10 to ₦2,000 (kept on
+   the phone, which checks it before each payment, and on the api) and **Cash out**, which closes the channel and sends balance and
    deposit to the household's own CKB address.
 
 After a reload the wallet is locked: **Unlock** asks for the passkey again. On a phone, *Add to Home

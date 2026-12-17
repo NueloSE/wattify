@@ -3,16 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { button } from "@/components/button";
+import { button, input } from "@/components/button";
 import { Wordmark } from "@/components/logo";
 import { homeFor } from "@/lib/account";
 import { markNewWallet } from "@/lib/household";
 import { createAccount, passkeyError } from "@/lib/passkey";
 import { unlockWallet } from "@/lib/wallet";
-
-const input =
-  "min-h-12 w-full rounded-xl border border-border bg-background px-4 text-base " +
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export default function Join() {
   const router = useRouter();

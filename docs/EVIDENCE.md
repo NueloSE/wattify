@@ -86,3 +86,15 @@ PASS in 279 s.
 | Receipt | 0.54 Wh, power ₦0.19 (0.01911 CKB), agent fee 0.000191 CKB (1%), 9 payments, each with its hash |
 | Spending limit | ₦20 per session saved (phone and api) |
 | Cash out | channel closed in about 56 s, tx `0x280c15e284cd36e1db390722c7f765db78fcf4dc02f03f01b8ea451b99aa943a`, committed: 109.98 CKB to the household's own lock (the 100 CKB channel reserve from its deposit plus its 9.98 CKB balance; the other 70 CKB of the deposit never left that address), 190.02 CKB to the hub |
+
+## 2026-12-17 · Phase 3 follow-up · several appliances, the household's own, paged receipts (same setup)
+`e2e/phase3b.mjs`, PASS in 381 s.
+
+| Step | Result |
+|---|---|
+| Several at once | light bulb + fan = 60 W; a 1,000 W iron the household added is not selectable while 60 W is on |
+| Changed while running | TV and radio switched on mid-session: 155 W chosen, meter read 152 W, payments kept going |
+| Appliances | added Iron (1,000 W) and Radio (15 W); 1,500 W refused; Fan shows "On now" instead of Remove while on |
+| Receipt | "Light bulb, Fan, TV, Radio", 4.15 Wh, ₦1.32 + ₦0.01 fee, 22 payments on 2 pages |
+| Spending limit | ₦5,000 refused ("from ₦10 to ₦2,000"); ₦2,000 saved |
+| Cash out | tx `0xd77cb4661bcd726ecdc4d5851e8159c52cf8906260bafaf34f146a7aa2ed94a0` |

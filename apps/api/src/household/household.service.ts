@@ -1,16 +1,15 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { households, meters, powerSessions, ticks, topups, users, type Db } from "@wattify/db";
-import type {
-  Appliance, HouseholdView, LimitsBody, Receipt, ReceiptDetail, SessionReceipt, TopupReceipt,
+import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { appliances, households, meters, powerSessions, ticks, topups, users, type Db } from "@wattify/db";
+import {
+  RECEIPTS_PER_PAGE, type ApplianceBody, type ApplianceView, type HouseholdView, type LimitsBody, type Receipt,
+  type ReceiptDetail, type ReceiptsPage, type SessionReceipt, type TopupReceipt,
 } from "@wattify/shared";
-import { and, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, exists, isNull, or, sql, type SQL } from "drizzle-orm";
 import { AuditService } from "../audit/audit.service.js";
 import { BillingService } from "../billing/billing.service.js";
 import { DB } from "../db.module.js";
 import { householdOf } from "../households.js";
 import { currentTariff } from "../tariff.js";
-
-const RECENT = 50;
 
 @Injectable()
 export class HouseholdService {
@@ -22,17 +21,46 @@ export class HouseholdService {
 
   async view(userId: string): Promise<HouseholdView> {
     const household = await householdOf(this.db, userId);
-    const [[user], [meter], tariff] = await Promise.all([
+    const [[user], [meter], tariff, list] = await Promise.all([
       this.db.select({ name: users.displayName }).from(users).where(eq(users.id, userId)),
       this.db.select({ name: meters.name }).from(meters).where(eq(meters.householdId, household.id)),
       currentTariff(this.db),
+      this.db
+        .select({ id: appliances.id, name: appliances.name, watts: appliances.watts })
+        .from(appliances)
+        .where(eq(appliances.householdId, household.id))
+        .orderBy(appliances.createdAt, appliances.watts),
     ]);
     return {
       name: user.name,
       meter: meter?.name ?? null,
       tariff,
       capPerSessionShannon: household.capPerSession.toString(),
+      appliances: list,
     };
+  }
+
+  async addAppliance(userId: string, body: ApplianceBody): Promise<ApplianceView> {
+    const household = await householdOf(this.db, userId);
+    const [added] = await this.db
+      .insert(appliances)
+      .values({ householdId: household.id, ...body })
+      .onConflictDoNothing()
+      .returning({ id: appliances.id, name: appliances.name, watts: appliances.watts });
+    if (!added) throw new ConflictException(`You already have "${body.name}"`);
+    await this.audit.record(userId, "household.appliance.added", added.id, body);
+    return added;
+  }
+
+  /** A running session keeps its copy of the load, so removing an appliance never changes it. */
+  async removeAppliance(userId: string, id: string) {
+    const household = await householdOf(this.db, userId);
+    const [removed] = await this.db
+      .delete(appliances)
+      .where(and(eq(appliances.id, id), eq(appliances.householdId, household.id)))
+      .returning({ name: appliances.name });
+    if (!removed) throw new NotFoundException("No such appliance");
+    await this.audit.record(userId, "household.appliance.removed", id, removed);
   }
 
   async setLimits(userId: string, { capPerSession }: LimitsBody) {
@@ -43,20 +71,21 @@ export class HouseholdService {
     await this.audit.record(userId, "household.limits", household.id, { capPerSession });
   }
 
-  /** Power sessions that cost something, and the agent top-ups that paid for them, newest first. */
-  async receipts(userId: string): Promise<Receipt[]> {
+  /** Power sessions that cost something, and the agent top-ups that paid for them: page `page` (from 1), newest first. */
+  async receipts(userId: string, page: number): Promise<ReceiptsPage> {
     const household = await householdOf(this.db, userId);
-    const [sessions, credits] = await Promise.all([
-      this.sessions(eq(powerSessions.householdId, household.id)),
-      this.db
-        .select()
-        .from(topups)
-        .where(and(eq(topups.householdId, household.id), eq(topups.status, "succeeded")))
-        .orderBy(desc(topups.createdAt))
-        .limit(RECENT),
+    // Both lists are newest first, so the first `end` of each hold every receipt up to this page.
+    const end = page * RECEIPTS_PER_PAGE;
+    const ofHousehold = and(eq(powerSessions.householdId, household.id), this.costs());
+    const succeeded = and(eq(topups.householdId, household.id), eq(topups.status, "succeeded"));
+    const [sessions, credits, [s], [t]] = await Promise.all([
+      this.sessions(ofHousehold, end),
+      this.db.select().from(topups).where(succeeded).orderBy(desc(topups.createdAt)).limit(end),
+      this.db.select({ n: count() }).from(powerSessions).where(ofHousehold),
+      this.db.select({ n: count() }).from(topups).where(succeeded),
     ]);
     const receipts: Receipt[] = [
-      ...sessions.filter((s) => s.payments > 0 || s.endedAt === null),
+      ...sessions,
       ...credits.map(
         (t): TopupReceipt => ({
           kind: "topup",
@@ -69,13 +98,15 @@ export class HouseholdService {
       ),
     ];
     const time = (r: Receipt) => (r.kind === "session" ? r.startedAt : r.createdAt);
-    return receipts.sort((a, b) => time(b).localeCompare(time(a))).slice(0, RECENT);
+    receipts.sort((a, b) => time(b).localeCompare(time(a)));
+    return { receipts: receipts.slice(end - RECEIPTS_PER_PAGE, end), total: s.n + t.n };
   }
 
   async receipt(userId: string, sessionId: string): Promise<ReceiptDetail> {
     const household = await householdOf(this.db, userId);
     const [session] = await this.sessions(
       and(eq(powerSessions.householdId, household.id), eq(powerSessions.id, sessionId)),
+      1,
     );
     if (!session) throw new NotFoundException("No such receipt");
     const payments = await this.db
@@ -94,12 +125,21 @@ export class HouseholdService {
     };
   }
 
-  private async sessions(where: SQL | undefined): Promise<SessionReceipt[]> {
+  /** Sessions worth a receipt: running, or paid for at least once. */
+  private costs() {
+    const paid = this.db
+      .select({ id: ticks.id })
+      .from(ticks)
+      .where(and(eq(ticks.sessionId, powerSessions.id), eq(ticks.status, "paid")));
+    return or(isNull(powerSessions.endedAt), exists(paid));
+  }
+
+  private async sessions(where: SQL | undefined, limit: number): Promise<SessionReceipt[]> {
     const paid = sql`${ticks.status} = 'paid'`;
     const rows = await this.db
       .select({
         id: powerSessions.id,
-        appliance: powerSessions.appliance,
+        appliances: powerSessions.appliances,
         startedAt: powerSessions.startedAt,
         endedAt: powerSessions.endedAt,
         energyMwh: powerSessions.energyMwh,
@@ -111,11 +151,11 @@ export class HouseholdService {
       .where(where)
       .groupBy(powerSessions.id)
       .orderBy(desc(powerSessions.startedAt))
-      .limit(RECENT);
+      .limit(limit);
     return rows.map((r) => ({
       kind: "session",
       id: r.id,
-      appliance: r.appliance as Appliance,
+      appliances: r.appliances,
       startedAt: r.startedAt.toISOString(),
       endedAt: r.endedAt?.toISOString() ?? null,
       energyMwh: r.energyMwh === null ? null : Number(r.energyMwh),

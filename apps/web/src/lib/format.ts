@@ -41,3 +41,10 @@ export const dateTime = (iso: string) => when.format(new Date(iso));
 export const shortHash = (hash: string) => `${hash.slice(0, 6)}…${hash.slice(-4)}`;
 
 export const explorerTx = (hash: string) => `https://testnet.explorer.nervos.org/transaction/${hash}`;
+
+/** "Fan", "Fan and TV", "Fan, TV and 2 more". */
+export function applianceNames(names: string[]) {
+  if (names.length === 0) return "Power";
+  if (names.length <= 2) return names.join(" and ");
+  return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+}

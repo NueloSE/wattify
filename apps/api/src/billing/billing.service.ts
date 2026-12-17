@@ -1,9 +1,12 @@
 import {
-  ConflictException, Inject, Injectable, Logger, NotFoundException, type OnModuleDestroy, type OnModuleInit,
+  BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException, type OnModuleDestroy,
+  type OnModuleInit,
 } from "@nestjs/common";
-import { households, meters, powerSessions, ticks, type Db } from "@wattify/db";
-import { APPLIANCES, costShannons, type Appliance, type BlockInvoice, type SessionView, type Tariff } from "@wattify/shared";
-import { and, count, eq, sum } from "drizzle-orm";
+import { appliances, households, meters, powerSessions, ticks, type Db } from "@wattify/db";
+import {
+  costShannons, MAX_LOAD_W, totalWatts, type ApplianceView, type BlockInvoice, type SessionView, type Tariff,
+} from "@wattify/shared";
+import { and, count, eq, inArray, sum } from "drizzle-orm";
 import { AuditService } from "../audit/audit.service.js";
 import { DB } from "../db.module.js";
 import { FiberRpc, hex, OPERATOR } from "../fiber/fiber-rpc.js";
@@ -23,7 +26,9 @@ interface Session {
   id: string;
   householdId: string;
   meterId: string;
-  appliance: Appliance;
+  load: ApplianceView[];
+  /** Names of everything switched on at some point, for the receipt. */
+  appliances: string[];
   startedAt: Date;
   startTotalMwh: bigint;
   tariff: Tariff;
@@ -68,7 +73,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     for (const row of active) {
       const session = await this.load(row);
       this.sessions.set(session.id, session);
-      await this.engine.setLoad(session.meterId, session.appliance);
+      await this.engine.setLoad(session.meterId, session.load);
     }
     const unpaid = await this.db
       .select({ tick: ticks, meterId: powerSessions.meterId })
@@ -100,26 +105,47 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     return session ? this.view(session) : null;
   }
 
-  /** Starts a session, or changes the appliance of the running one. */
-  async start(householdId: string, appliance: Appliance): Promise<SessionView> {
+  /** Starts a session with these appliances on, or changes what is on in the running one. */
+  async start(householdId: string, ids: string[]): Promise<SessionView> {
+    const load = await this.db
+      .select({ id: appliances.id, name: appliances.name, watts: appliances.watts })
+      .from(appliances)
+      .where(and(eq(appliances.householdId, householdId), inArray(appliances.id, ids)))
+      .orderBy(appliances.createdAt, appliances.watts);
+    if (load.length !== ids.length) throw new NotFoundException("One of these appliances was removed");
+    const watts = totalWatts(load);
+    if (watts > MAX_LOAD_W) {
+      throw new BadRequestException(`That is ${watts} W. Your connection takes up to ${MAX_LOAD_W} W at a time.`);
+    }
+
     let session = [...this.sessions.values()].find((s) => s.householdId === householdId);
     if (session) {
-      session.appliance = appliance;
-      await this.db.update(powerSessions).set({ appliance }).where(eq(powerSessions.id, session.id));
+      session.load = load;
+      session.appliances = [...new Set([...session.appliances, ...load.map((a) => a.name)])];
+      await this.db
+        .update(powerSessions)
+        .set({ load, appliances: session.appliances })
+        .where(eq(powerSessions.id, session.id));
     } else {
       const [meter] = await this.db.select({ id: meters.id }).from(meters).where(eq(meters.householdId, householdId));
       if (!meter) throw new NotFoundException("No meter is linked to this household");
       const { totalMwh } = await this.engine.snapshot(meter.id);
       const [row] = await this.db
         .insert(powerSessions)
-        .values({ householdId, meterId: meter.id, appliance, startTotalMwh: BigInt(totalMwh) })
+        .values({
+          householdId,
+          meterId: meter.id,
+          load,
+          appliances: load.map((a) => a.name),
+          startTotalMwh: BigInt(totalMwh),
+        })
         .returning();
       session = await this.load(row);
       this.sessions.set(session.id, session);
-      await this.audit.record(null, "session.started", session.id, { householdId, appliance });
+      await this.audit.record(null, "session.started", session.id, { householdId, watts });
     }
     session.lastSeen = Date.now();
-    await this.engine.setLoad(session.meterId, appliance);
+    await this.engine.setLoad(session.meterId, load);
     await this.engine.switchOn(session.meterId); // credit left from an earlier session
     return this.view(session);
   }
@@ -136,7 +162,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
 
     const { creditMwh } = await this.engine.snapshot(session.meterId);
     await this.engine.switchOn(session.meterId);
-    const mwhPerSecond = APPLIANCES[session.appliance].watts / 3.6;
+    const mwhPerSecond = totalWatts(session.load) / 3.6;
     const seconds = Math.min(TARGET_S - creditMwh / mwhPerSecond, MAX_BLOCK_S);
     if (seconds < MIN_BLOCK_S) return null;
 
@@ -273,7 +299,8 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
       id: row.id,
       householdId: row.householdId,
       meterId: row.meterId,
-      appliance: row.appliance as Appliance,
+      load: row.load,
+      appliances: row.appliances,
       startedAt: row.startedAt,
       startTotalMwh: row.startTotalMwh,
       tariff: await currentTariff(this.db),
@@ -288,7 +315,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
   private view(s: Session): SessionView {
     return {
       id: s.id,
-      appliance: s.appliance,
+      load: s.load,
       startedAt: s.startedAt.toISOString(),
       startTotalMwh: Number(s.startTotalMwh),
       paidShannon: s.paidShannon.toString(),

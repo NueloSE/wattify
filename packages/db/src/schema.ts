@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  bigint, bigserial, customType, integer, jsonb, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid,
+  bigint, bigserial, customType, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Uint8Array<ArrayBuffer>; driverData: Buffer }>({
@@ -52,6 +52,19 @@ export const meters = pgTable("meters", {
   totalMwh: mwh("total_mwh").notNull().default(sql`0`),
 });
 
+/** What a household can switch on; the simulated meter draws their watts. */
+export const appliances = pgTable(
+  "appliances",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id").notNull().references(() => households.id),
+    name: text("name").notNull(),
+    watts: integer("watts").notNull(),
+    createdAt: at("created_at").notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.householdId, t.name)],
+);
+
 export const tariffs = pgTable("tariffs", {
   id: bigserial("id", { mode: "number" }).primaryKey(),
   nairaPerKwh: integer("naira_per_kwh").notNull(),
@@ -76,7 +89,9 @@ export const powerSessions = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     householdId: uuid("household_id").notNull().references(() => households.id),
     meterId: uuid("meter_id").notNull().references(() => meters.id),
-    appliance: text("appliance").notNull(),
+    // What is on now (kept for a restart), and every appliance on at some point (for the receipt).
+    load: jsonb("load").$type<{ id: string; name: string; watts: number }[]>().notNull().default([]),
+    appliances: text("appliances").array().notNull().default(sql`'{}'`),
     status: sessionStatus("status").notNull().default("active"),
     startTotalMwh: mwh("start_total_mwh").notNull(),
     energyMwh: mwh("energy_mwh"), // used during the session, set when it ends

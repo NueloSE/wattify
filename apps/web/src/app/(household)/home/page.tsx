@@ -1,6 +1,7 @@
 "use client";
 
-import { APPLIANCES, type Appliance, type Tariff } from "@wattify/shared";
+import { MAX_LOAD_W, totalWatts, type ApplianceView, type Tariff } from "@wattify/shared";
+import Link from "next/link";
 import { useState } from "react";
 import { button, card } from "@/components/button";
 import { Alert, Skeleton } from "@/components/header";
@@ -11,12 +12,13 @@ import { useHousehold } from "@/lib/household";
 import { passkeyError, signIn } from "@/lib/passkey";
 import { unlockWallet, type ChannelView } from "@/lib/wallet";
 
-const LOW_HOURS = 1 / 6; // ten minutes of the chosen appliance
+const LOW_HOURS = 1 / 6; // ten minutes of what is chosen
 
 export default function Home() {
-  const { profile, walletState, channel, power, meter } = useHousehold();
-  const [choice, setChoice] = useState<Appliance>();
-  const appliance = choice ?? power.session?.appliance ?? meter.reading?.appliance ?? "bulb";
+  const { profile, walletState, channel, power, choice, setChoice } = useHousehold();
+  const list = profile.data?.appliances ?? [];
+  const chosen = choice ?? power.session?.load.map((a) => a.id) ?? list.slice(0, 1).map((a) => a.id);
+  const load = list.filter((a) => chosen.includes(a.id));
   const ready = walletState.status === "ready" && channel.view?.state === "ChannelReady";
 
   return (
@@ -30,9 +32,9 @@ export default function Home() {
         !profile.error && <Skeleton className="h-44" />
       ) : (
         <>
-          <WalletSection tariff={profile.data.tariff} appliance={appliance} />
+          <WalletSection tariff={profile.data.tariff} watts={totalWatts(load)} />
           {(ready || power.session) && (
-            <PowerSection tariff={profile.data.tariff} appliance={appliance} onPick={setChoice} />
+            <PowerSection tariff={profile.data.tariff} appliances={list} load={load} onChoose={setChoice} />
           )}
         </>
       )}
@@ -40,7 +42,7 @@ export default function Home() {
   );
 }
 
-function WalletSection({ tariff, appliance }: { tariff: Tariff; appliance: Appliance }) {
+function WalletSection({ tariff, watts }: { tariff: Tariff; watts: number }) {
   const { walletState, channel } = useHousehold();
   const { view, onboarding } = channel;
 
@@ -53,7 +55,7 @@ function WalletSection({ tariff, appliance }: { tariff: Tariff; appliance: Appli
       </div>
     );
   }
-  if (view?.state === "ChannelReady") return <Balance balance={view.balanceShannon} tariff={tariff} appliance={appliance} />;
+  if (view?.state === "ChannelReady") return <Balance balance={view.balanceShannon} tariff={tariff} watts={watts} />;
   // The hub sees a ready channel this phone has never had: it was set up in another browser.
   if (view === null && onboarding?.state === "ready") return <OtherDevice />;
   if (onboarding && ["depositing", "opening", "ready"].includes(onboarding.state)) {
@@ -100,10 +102,9 @@ function Unlock() {
   );
 }
 
-function Balance({ balance, tariff, appliance }: { balance: bigint; tariff: Tariff; appliance: Appliance }) {
+function Balance({ balance, tariff, watts }: { balance: bigint; tariff: Tariff; watts: number }) {
   const { user, profile } = useHousehold();
-  const { noun, watts } = APPLIANCES[appliance];
-  const hours = hoursOf(balance, watts, tariff);
+  const hours = watts > 0 ? hoursOf(balance, watts, tariff) : Infinity;
   return (
     <section aria-labelledby="balance" className={card}>
       <h1 id="balance" className="text-sm text-muted">
@@ -111,12 +112,12 @@ function Balance({ balance, tariff, appliance }: { balance: bigint; tariff: Tari
       </h1>
       <p className="mt-1 text-5xl font-bold tracking-tight tabular-nums">{naira(balance, tariff)}</p>
       <p className="mt-1 text-sm text-muted tabular-nums">{ckb(balance)} CKB</p>
-      {balance > 0n && (
+      {balance > 0n && watts > 0 && (
         <p className="mt-4">
-          About {runtime(hours)} with {noun} on.
+          About {runtime(hours)} at {watts} W.
         </p>
       )}
-      {hours < LOW_HOURS && (
+      {(balance === 0n || hours < LOW_HOURS) && (
         <div className="mt-4 rounded-xl bg-accent-soft p-4">
           <p className="font-semibold">{balance > 0n ? "Running low. " : ""}Ask your agent to top up.</p>
           <p className="mt-1">
@@ -232,41 +233,60 @@ function CashedOut({ view }: { view: ChannelView }) {
   );
 }
 
-function PowerSection(props: { tariff: Tariff; appliance: Appliance; onPick: (a: Appliance) => void }) {
+function PowerSection(props: {
+  tariff: Tariff;
+  appliances: ApplianceView[];
+  load: ApplianceView[];
+  onChoose: (ids: string[]) => void;
+}) {
   const { power, meter, wallet, channel } = useHousehold();
   const canPay = Boolean(wallet) && channel.view?.state === "ChannelReady" && channel.view.balanceShannon > 0n;
+  const chosen = props.load.map((a) => a.id);
+  const watts = totalWatts(props.load);
 
   if (!meter.reading || power.session === undefined) {
     return meter.error ? <Alert>{meter.error}</Alert> : <Skeleton className="h-64" />;
   }
 
-  function pick(next: Appliance) {
-    props.onPick(next);
-    if (power.session) void power.start(next);
+  function toggle(id: string) {
+    const next = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id];
+    props.onChoose(next);
+    if (!power.session) return;
+    // Nothing left on means nothing to pay for.
+    void (next.length ? power.start(next) : power.stop());
   }
 
   return (
     <>
       {power.session && <Live tariff={props.tariff} />}
       <fieldset>
-        <legend className="mb-3 font-semibold">{power.session ? "Powering" : "What do you want to power?"}</legend>
+        <legend className="font-semibold">{power.session ? "Switched on" : "What do you want to power?"}</legend>
+        <p className="mb-3 text-sm text-muted">
+          Choose one or more · {watts} W of your {MAX_LOAD_W.toLocaleString("en-NG")} W connection
+        </p>
         <div className="grid grid-cols-2 gap-2">
-          {(Object.keys(APPLIANCES) as Appliance[]).map((key) => (
+          {props.appliances.map((a) => (
             <label
-              key={key}
-              className="group flex min-h-16 cursor-pointer flex-col justify-center rounded-xl border border-border bg-surface px-4 py-2 has-checked:border-brand has-checked:bg-accent-soft has-focus-visible:ring-2 has-focus-visible:ring-ring"
+              key={a.id}
+              className="group flex min-h-16 cursor-pointer flex-col justify-center rounded-xl border border-border bg-surface px-4 py-2 has-checked:border-brand has-checked:bg-accent-soft has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-not-allowed has-disabled:opacity-50"
             >
               <input
-                type="radio"
-                name="appliance"
-                checked={props.appliance === key}
-                onChange={() => pick(key)}
+                type="checkbox"
+                checked={chosen.includes(a.id)}
+                disabled={!chosen.includes(a.id) && watts + a.watts > MAX_LOAD_W}
+                onChange={() => toggle(a.id)}
                 className="sr-only"
               />
-              <span className="font-medium">{APPLIANCES[key].label}</span>
-              <span className="text-sm text-muted tabular-nums group-has-checked:text-foreground">{APPLIANCES[key].watts} W</span>
+              <span className="font-medium">{a.name}</span>
+              <span className="text-sm text-muted tabular-nums group-has-checked:text-foreground">{a.watts.toLocaleString("en-NG")} W</span>
             </label>
           ))}
+          <Link
+            href="/home/appliances"
+            className="flex min-h-16 items-center justify-center rounded-xl border border-dashed border-border px-4 py-2 font-medium text-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            + Add your own
+          </Link>
         </div>
       </fieldset>
       {power.error && <Alert>{power.error}</Alert>}
@@ -277,8 +297,8 @@ function PowerSection(props: { tariff: Tariff; appliance: Appliance; onPick: (a:
       ) : (
         <button
           type="button"
-          onClick={() => power.start(props.appliance)}
-          disabled={!canPay}
+          onClick={() => power.start(chosen)}
+          disabled={!canPay || chosen.length === 0}
           className={button("primary", "lg")}
         >
           Turn power on
@@ -287,7 +307,9 @@ function PowerSection(props: { tariff: Tariff; appliance: Appliance; onPick: (a:
       <p className="text-center text-sm text-muted">
         {power.session
           ? "Keep this screen open while your power is on."
-          : !canPay && "Top up with your agent to turn power on."}
+          : !canPay
+            ? "Top up with your agent to turn power on."
+            : chosen.length === 0 && "Choose what to switch on."}
       </p>
     </>
   );

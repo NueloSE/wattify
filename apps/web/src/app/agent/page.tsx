@@ -2,15 +2,11 @@
 
 import type { AgentHousehold, TopupView } from "@wattify/shared";
 import { useCallback, useEffect, useState } from "react";
-import { button } from "@/components/button";
+import { button, input } from "@/components/button";
 import { Alert, Header, Skeleton } from "@/components/header";
 import { useAccount } from "@/lib/account";
 import { api } from "@/lib/api";
 import { ckb } from "@/lib/format";
-
-const field =
-  "min-h-12 w-full rounded-xl border border-border bg-background px-4 text-base " +
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export default function Agent() {
   const { user, error, signOut } = useAccount("agent");
@@ -71,7 +67,7 @@ function Topups() {
         </div>
         <label className="flex flex-col gap-2">
           <span className="font-medium">Household</span>
-          <select required value={householdId} onChange={(e) => setHouseholdId(e.target.value)} className={field}>
+          <select required value={householdId} onChange={(e) => setHouseholdId(e.target.value)} className={input}>
             <option value="" disabled>
               Choose a household
             </option>
@@ -94,7 +90,7 @@ function Topups() {
             step={1}
             value={naira}
             onChange={(e) => setNaira(e.target.value)}
-            className={field}
+            className={input}
           />
         </label>
         {error && <Alert>{error}</Alert>}

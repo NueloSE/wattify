@@ -15,6 +15,20 @@
       "when": 1797510237945,
       "tag": "0001_jittery_ultragirl",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797519788385,
+      "tag": "0002_appliances",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797519789063,
+      "tag": "0003_drop_session_appliance",
+      "breakpoints": true
     }
   ]
 }

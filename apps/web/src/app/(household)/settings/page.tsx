@@ -2,16 +2,17 @@
 
 import type { Tariff } from "@wattify/shared";
 import Link from "next/link";
-import { useState } from "react";
-import { button, card } from "@/components/button";
+import { useState, type FormEvent } from "react";
+import { button, card, input } from "@/components/button";
 import { Alert, Skeleton } from "@/components/header";
 import { ChevronIcon } from "@/components/icons";
 import { ckb, explorerTx, naira } from "@/lib/format";
 import { useHousehold } from "@/lib/household";
 
-const LIMITS_NAIRA = [20, 50, 100, 200, 500];
-const MIN_CAP = 100_000_000n; // 1 CKB, as the api accepts
-const MAX_CAP = 20_000_000_000n; // 200 CKB
+const LIMITS_NAIRA = [50, 100, 200, 500, 1000, 2000];
+// As the api accepts. 200 CKB is also all a wallet's channel can hold.
+const MIN_CAP = 100_000_000n; // 1 CKB
+const MAX_CAP = 20_000_000_000n;
 
 export default function Settings() {
   const { profile } = useHousehold();
@@ -23,6 +24,13 @@ export default function Settings() {
         <>
           <Account />
           <Limit tariff={profile.data.tariff} />
+          <Link href="/home/appliances" className={`${card} flex items-center justify-between font-semibold`}>
+            Your appliances
+            <span className="flex items-center gap-2 font-normal text-muted">
+              {profile.data.appliances.length}
+              <ChevronIcon className="size-5" />
+            </span>
+          </Link>
           <CashOut tariff={profile.data.tariff} />
         </>
       ) : (
@@ -57,23 +65,36 @@ function Account() {
 function Limit({ tariff }: { tariff: Tariff }) {
   const { cap, setCap } = useHousehold();
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState<string>();
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string>();
+  const [other, setOther] = useState("");
   const toShannons = (nairaValue: number) => (BigInt(nairaValue) * 100_000_000n) / BigInt(tariff.nairaPerCkb);
-  const options = LIMITS_NAIRA.filter((n) => toShannons(n) >= MIN_CAP && toShannons(n) <= MAX_CAP);
+  // Limits are whole naira.
+  const nairaOf = (shannons: bigint) =>
+    `₦${Number((shannons * BigInt(tariff.nairaPerCkb)) / 100_000_000n).toLocaleString("en-NG")}`;
+  const fits = (shannons: bigint) => shannons >= MIN_CAP && shannons <= MAX_CAP;
+  const options = LIMITS_NAIRA.filter((n) => fits(toShannons(n)));
+  const range = `${nairaOf(MIN_CAP)} to ${nairaOf(MAX_CAP)}`;
 
-  async function choose(nairaValue: number) {
+  async function save(shannons: bigint) {
     setSaving(true);
     setError(undefined);
-    setStatus(undefined);
+    setSaved(false);
     try {
-      await setCap(toShannons(nairaValue));
-      setStatus("Saved");
+      await setCap(shannons);
+      setSaved(true);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setSaving(false);
     }
+  }
+
+  function saveOther(e: FormEvent) {
+    e.preventDefault();
+    const shannons = toShannons(Number(other));
+    if (!other || !fits(shannons)) return setError(`Enter an amount from ${range}.`);
+    void save(shannons).then(() => setOther(""));
   }
 
   return (
@@ -96,17 +117,37 @@ function Limit({ tariff }: { tariff: Tariff }) {
                 type="radio"
                 name="limit"
                 checked={cap === toShannons(n)}
-                onChange={() => void choose(n)}
+                onChange={() => void save(toShannons(n))}
                 className="sr-only"
               />
-              <span className="font-semibold tabular-nums">₦{n}</span>
+              <span className="font-semibold tabular-nums">{nairaOf(toShannons(n))}</span>
               <span className="text-xs text-muted tabular-nums group-has-checked:text-foreground">{ckb(toShannons(n))} CKB</span>
             </label>
           ))}
         </div>
       </fieldset>
+      <form onSubmit={saveOther} noValidate className="mt-4 flex flex-col gap-2">
+        <label htmlFor="limit-other" className="font-medium">
+          Other amount (₦)
+        </label>
+        <div className="flex gap-2">
+          <input
+            id="limit-other"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            autoComplete="off"
+            value={other}
+            onChange={(e) => setOther(e.target.value.replace(/\D/g, ""))}
+            className={`${input} tabular-nums`}
+          />
+          <button type="submit" disabled={saving} className={button("secondary")}>
+            Save
+          </button>
+        </div>
+        <span className="text-sm text-muted">From {range}.</span>
+      </form>
       <p className="mt-3 text-sm text-muted" aria-live="polite">
-        {status ?? `Now: ${naira(cap, tariff)} per session`}
+        {saved && "Saved. "}Now: {nairaOf(cap)} per session
       </p>
       {error && <Alert>{error}</Alert>}
     </section>

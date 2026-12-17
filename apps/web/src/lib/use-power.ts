@@ -1,4 +1,4 @@
-import type { Appliance, BlockInvoice, SessionView } from "@wattify/shared";
+import type { BlockInvoice, SessionView } from "@wattify/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "./api";
 import { InvoiceRefused, LimitReached, type Payment, type Wallet } from "./wallet";
@@ -99,12 +99,12 @@ export function usePowerSession(wallet: Wallet | null, capPerSession: bigint) {
     };
   }, [sessionId, wallet, show]);
 
-  /** Starts power, or switches the running session to another appliance. */
+  /** Starts power with these appliances on, or changes what is on in the running session. */
   const start = useCallback(
-    async (appliance: Appliance) => {
+    async (appliances: string[]) => {
       setError(undefined);
       try {
-        const next = await api<SessionView>("/sessions", { appliance });
+        const next = await api<SessionView>("/sessions", { appliances });
         if (next.id === sessionId) setSession(next);
         else show(next);
       } catch (e) {

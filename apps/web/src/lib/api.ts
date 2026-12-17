@@ -7,13 +7,13 @@ export class ApiError extends Error {
   }
 }
 
-/** Calls the Wattify api on this origin: GET without a body, POST with one. */
-export async function api<T>(path: string, body?: unknown): Promise<T> {
+/** Calls the Wattify api on this origin: GET without a body, POST with one, unless `method` says otherwise. */
+export async function api<T>(path: string, body?: unknown, method = body === undefined ? "GET" : "POST"): Promise<T> {
   const res = await fetch(
     `/api${path}`,
     body === undefined
-      ? undefined
-      : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
+      ? { method }
+      : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
   );
   if (!res.ok) {
     // Errors from the api are JSON; a proxy failure may not be.

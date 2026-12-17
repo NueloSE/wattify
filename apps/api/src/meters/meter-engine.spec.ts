@@ -22,7 +22,7 @@ describe("MeterEngine", () => {
   it("switches power off when the prepaid credit runs out", async () => {
     // 1 Wh of credit runs a 10 W bulb for about 360 s.
     const { engine, saved, actions } = setup(1000n);
-    await engine.setLoad(ID, "bulb");
+    await engine.setLoad(ID, [{ id: "a", name: "Light bulb", watts: 10 }]);
     expect(await engine.switchOn(ID)).toBe(true);
 
     let seconds = 0;
@@ -46,7 +46,7 @@ describe("MeterEngine", () => {
 
   it("stays off without credit and switches on once credit is added", async () => {
     const { engine } = setup(0n);
-    await engine.setLoad(ID, "fan");
+    await engine.setLoad(ID, [{ id: "b", name: "Fan", watts: 50 }]);
     expect(await engine.switchOn(ID)).toBe(false);
     await engine.addCredit(ID, 500);
     expect(await engine.switchOn(ID)).toBe(true);

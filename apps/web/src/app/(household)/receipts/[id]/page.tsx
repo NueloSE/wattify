@@ -1,17 +1,17 @@
 "use client";
 
-import { APPLIANCES, forwardFee, type FiberConfig, type ReceiptDetail, type Tariff } from "@wattify/shared";
+import { forwardFee, RECEIPTS_PER_PAGE, type FiberConfig, type ReceiptDetail, type Tariff } from "@wattify/shared";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { button, card } from "@/components/button";
+import { card } from "@/components/button";
 import { Alert, Skeleton } from "@/components/header";
 import { CheckIcon, CopyIcon } from "@/components/icons";
+import { pageOf, Pager } from "@/components/pager";
 import { ckb, dateTime, duration, energy, naira, shortHash, wh } from "@/lib/format";
 import { useHousehold } from "@/lib/household";
 import { useApi } from "@/lib/use-api";
 
-const SHOWN = 50;
 const clock = new Intl.DateTimeFormat("en-NG", { hour: "numeric", minute: "2-digit", second: "2-digit" });
 
 export default function ReceiptPage() {
@@ -39,7 +39,9 @@ export default function ReceiptPage() {
 
 function Receipt({ detail, hubFeeMillionths, tariff }: { detail: ReceiptDetail; hubFeeMillionths: number; tariff: Tariff }) {
   const { session, payments } = detail;
-  const [all, setAll] = useState(false);
+  const pages = Math.ceil(payments.length / RECEIPTS_PER_PAGE);
+  const page = Math.min(pageOf(useSearchParams().get("page")), Math.max(pages, 1));
+  const shown = payments.slice((page - 1) * RECEIPTS_PER_PAGE, page * RECEIPTS_PER_PAGE);
   const paid = BigInt(session.paidShannon);
   // The wallet budgets each payment exactly the hub's forwarding fee, so the fee follows from the amounts.
   const fee = payments.reduce((sum, p) => sum + forwardFee(BigInt(p.amountShannon), hubFeeMillionths), 0n);
@@ -53,7 +55,7 @@ function Receipt({ detail, hubFeeMillionths, tariff }: { detail: ReceiptDetail; 
   return (
     <>
       <header>
-        <h1 className="text-3xl font-semibold tracking-tight">{APPLIANCES[session.appliance].label}</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">{session.appliances.join(", ") || "Power"}</h1>
         <p className="mt-1 text-muted">
           {dateTime(session.startedAt)} · {session.endedAt ? duration(session.startedAt, session.endedAt) : "running now"}
         </p>
@@ -79,7 +81,7 @@ function Receipt({ detail, hubFeeMillionths, tariff }: { detail: ReceiptDetail; 
           Each one paid the mini-grid over the Fiber Network. The payment hash is its proof.
         </p>
         <ol className={`${card} mt-3 divide-y divide-border py-1`}>
-          {(all ? payments : payments.slice(0, SHOWN)).map((p) => (
+          {shown.map((p) => (
             <li key={p.paymentHash} className="flex items-center justify-between gap-2 py-2 text-sm">
               <span className="text-muted tabular-nums">{clock.format(new Date(p.paidAt))}</span>
               <span className="tabular-nums">+{wh(p.energyMwh)} Wh</span>
@@ -87,11 +89,9 @@ function Receipt({ detail, hubFeeMillionths, tariff }: { detail: ReceiptDetail; 
             </li>
           ))}
         </ol>
-        {!all && payments.length > SHOWN && (
-          <button type="button" onClick={() => setAll(true)} className={`${button("secondary")} mt-3 w-full`}>
-            Show all {payments.length} payments
-          </button>
-        )}
+        <div className="mt-3">
+          <Pager page={page} pages={pages} href={(n) => `/receipts/${session.id}?page=${n}`} />
+        </div>
       </section>
     </>
   );

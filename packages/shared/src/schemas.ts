@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { APPLIANCES, type Appliance } from "./appliances.js";
+import { MAX_LOAD_W } from "./appliances.js";
 import type { Tariff } from "./tariff.js";
 
 // Request bodies, validated by the api and used by the web app.
@@ -40,9 +40,14 @@ export const AuthenticationBody = credential.extend({
 });
 export type AuthenticationBody = z.infer<typeof AuthenticationBody>;
 
-const appliance = z.enum(Object.keys(APPLIANCES) as [Appliance, ...Appliance[]]);
-
-export const StartSessionBody = z.object({ appliance });
+/** Starts power with these of the household's appliances on, or changes what is on. */
+export const StartSessionBody = z.object({
+  appliances: z
+    .array(z.uuid())
+    .min(1)
+    .max(50)
+    .refine((ids) => new Set(ids).size === ids.length),
+});
 export type StartSessionBody = z.infer<typeof StartSessionBody>;
 
 /** A household asks the hub for a channel to its browser node. */
@@ -52,6 +57,12 @@ export const ChannelBody = z.object({
   lockArgs: z.string().regex(/^0x[0-9a-f]{40}$/),
 });
 export type ChannelBody = z.infer<typeof ChannelBody>;
+
+export const ApplianceBody = z.object({
+  name: z.string().trim().min(1).max(30),
+  watts: z.number().int().min(1).max(MAX_LOAD_W),
+});
+export type ApplianceBody = z.infer<typeof ApplianceBody>;
 
 export const TopupBody = z.object({
   householdId: z.uuid(),
@@ -80,7 +91,8 @@ export interface MeterReading {
   meterId: string;
   name: string;
   powerOn: boolean;
-  appliance: Appliance | null;
+  /** Names of what is switched on (simulation; a real meter only measures the load). */
+  appliances: string[];
   watts: number;
   creditMwh: number;
   totalMwh: number;
@@ -100,9 +112,16 @@ export interface OnboardingStatus {
   error?: string;
 }
 
+export interface ApplianceView {
+  id: string;
+  name: string;
+  watts: number;
+}
+
 export interface SessionView {
   id: string;
-  appliance: Appliance;
+  /** What is switched on now. */
+  load: ApplianceView[];
   startedAt: string;
   /** The meter's total when the session started; energy used is the live total minus this. */
   startTotalMwh: number;
@@ -115,12 +134,14 @@ export interface HouseholdView {
   meter: string | null;
   tariff: Tariff;
   capPerSessionShannon: string;
+  appliances: ApplianceView[];
 }
 
 export interface SessionReceipt {
   kind: "session";
   id: string;
-  appliance: Appliance;
+  /** Everything that was on at some point in the session. */
+  appliances: string[];
   startedAt: string;
   endedAt: string | null;
   /** Null while the session is running. */
@@ -139,6 +160,13 @@ export interface TopupReceipt {
 }
 
 export type Receipt = SessionReceipt | TopupReceipt;
+
+export const RECEIPTS_PER_PAGE = 20;
+
+export interface ReceiptsPage {
+  receipts: Receipt[];
+  total: number;
+}
 
 export interface ReceiptPayment {
   paymentHash: string;

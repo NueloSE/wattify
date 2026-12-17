@@ -63,6 +63,8 @@ function useHouseholdState(user: SessionUser, signOut: () => Promise<void>) {
   const wallet = walletState.status === "ready" ? walletState.wallet : null;
   const profile = useApi<HouseholdView>("/household");
   const [cap, setCapState] = useState(() => readCap(user.id));
+  // What the household picked to switch on; kept here so it survives a visit to another page.
+  const [choice, setChoice] = useState<string[]>();
 
   /** Saves the spending limit on the api, then on this phone, which is the copy enforced. */
   const setCap = useCallback(
@@ -80,6 +82,8 @@ function useHouseholdState(user: SessionUser, signOut: () => Promise<void>) {
     profile,
     cap,
     setCap,
+    choice,
+    setChoice,
     walletState,
     wallet,
     channel: useChannel(wallet),

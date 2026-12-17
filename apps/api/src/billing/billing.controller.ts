@@ -23,7 +23,7 @@ export class BillingController {
 
   @Post()
   async start(@CurrentUser() user: SessionUser, @Body(new ZodPipe(StartSessionBody)) body: StartSessionBody) {
-    return this.billing.start(await this.household(user), body.appliance);
+    return this.billing.start(await this.household(user), body.appliances);
   }
 
   @Post(":id/next-invoice")

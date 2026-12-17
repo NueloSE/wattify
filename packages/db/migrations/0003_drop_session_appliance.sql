@@ -1,0 +1,1 @@
+ALTER TABLE "power_sessions" DROP COLUMN "appliance";
