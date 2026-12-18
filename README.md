@@ -1,15 +1,20 @@
 # Wattify
 
-**Solar power for Nigerian homes, paid for by the watt-hour with Fiber Network micropayments.**
+**Electricity for Nigerian homes, paid for by the watt-hour as the meter measures it, with Fiber Network micropayments.**
 
-[Live app](https://wattify.up.railway.app) · [How it works](https://wattify.up.railway.app/how-it-works) · [Testnet evidence](docs/EVIDENCE.md) · [Runbook](docs/RUNBOOK.md)
+[Live app](https://wattify.up.railway.app) · [How it works](https://wattify.up.railway.app/how-it-works)
 
 [![Uptime](https://github.com/NueloSE/wattify/actions/workflows/uptime.yml/badge.svg)](https://github.com/NueloSE/wattify/actions/workflows/uptime.yml)
 
-A family on a solar mini-grid opens Wattify on their phone and taps **Turn power on**. From then on, the phone
-pays the mini-grid every 5 seconds for the next few seconds of power. For a fan, each payment is about ₦0.02.
-The payments stop when the family switches off, runs out of credit or closes the app. A few seconds later the
-power goes off. Nobody pays for power they didn't use, and the mini-grid is never owed for power it delivered.
+A family opens Wattify on their phone and taps **Turn power on**. From then on, the phone pays their power
+supplier every 5 seconds for the next few seconds of power. For a fan, each payment is about ₦0.02. The payments
+stop when the family switches off, runs out of credit or closes the app. A few seconds later the power goes off.
+Nobody pays for power their meter didn't measure, nobody gets an estimated bill, and the supplier is never owed
+for power it delivered.
+
+In this demo the supplier is a solar mini-grid: its operator owns the meters, so it could start today. The same
+app works for anyone who sells power through a meter. Next come estates and compounds that share a generator or
+a solar system, and later the electricity distribution companies (DisCos).
 
 Each of those payments is a real Fiber Network payment on CKB testnet. It is made by a Fiber node running
 inside the household's browser, with keys that come from the household's passkey.
@@ -33,8 +38,9 @@ Built for **Show Me the Use Case: Fiber Network Product Hackathon** (Nervos, Dec
 
 ## Who it's for
 
-Prepaid power makes a household pay before it uses anything: a block of units, a day of access, a monthly
-fee. Paying per watt-hour, only while the power is on, removes both the up-front cost and the guesswork. It
+Many Nigerian homes pay for power they can't check: homes without a meter get estimated bills, and prepaid
+meters take the money before any power arrives. Paying per watt-hour, as the meter measures it and only while
+the power is on, removes both the guesswork and the up-front cost. It
 only works if payments can be tiny, constant and instant. Card rails can't do that, and neither can a
 blockchain on its own. A payment channel network can.
 
@@ -42,9 +48,9 @@ Wattify has three roles:
 
 | Role | Who they are | What Wattify gives them |
 |---|---|---|
-| **Household** | A family on a community mini-grid or a solar home system | Power from a small cash top-up (from ₦50), no bulk purchase. A live view of watts, cost and credit. Payments that stop the moment they switch off. A receipt for every session. |
+| **Household** | A family that buys power through a meter: on a mini-grid today, in an estate or from a DisCo later | Power from a small cash top-up (from ₦50), no bulk purchase. A live view of watts, cost and credit. Payments that stop the moment they switch off. A receipt for every session. |
 | **Agent** | A local cash agent, like the POS and airtime agents already on every street | A console to turn a household's cash into credit in about a second. Their hub earns 1% on every payment it carries. |
-| **Operator** | A mini-grid company or a pay-as-you-go solar company | Revenue that arrives as the energy is used, so no debt to chase. Live meters and a payment log with a hash for every payment. Its own tariff. Cash-out on-chain whenever it wants. |
+| **Operator** | The power supplier: a mini-grid company in this demo | Revenue that arrives as the energy is used, so no debt to chase. Live meters and a payment log with a hash for every payment. Its own tariff. Cash-out on-chain whenever it wants. |
 
 The money flow is simple. The agent's hub sends a top-up to the household. The household pays the
 operator for energy through the hub. The hub keeps 1% of each payment as its routing fee. Everything is
@@ -271,11 +277,9 @@ up to the next shannon, so the operator is never paid short. Naira is a display 
   - The phone also refuses any single payment above 0.1 CKB.
   - Treasury deposits are capped at one per household and at a daily total.
 - **Backups.** Railway takes a daily volume backup. `pnpm backup` makes age-encrypted node backups, and a
-  restore drill has checked them. The runbook explains why a stale channel backup must never be resumed.
+  restore drill has checked them.
 
 ## Measured on testnet
-
-Full detail, with payment hashes and transactions, is in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 | Test | Result |
 |---|---|
@@ -287,13 +291,22 @@ Full detail, with payment hashes and transactions, is in [docs/EVIDENCE.md](docs
 | Full household flow on the live site (headless Chrome, virtual passkey with PRF) | Sign-up to ready wallet in 2 min 13 s. A ₦100 top-up arrived in 0.9 s. Payments 0.7–0.8 s each. |
 | Move to production | The nodes moved to Railway with every file identical: same identities, channels and balances |
 
+**Check it on chain** (CKB testnet explorer):
+
+| What | Where |
+|---|---|
+| Hub node (the agent) | `031db9956a4a701c6e346d7ae7cde7f0f695eedd4491c31d8949220676a4dac823` |
+| Operator node (the mini-grid) | `039ff420ac3db6c2c2c4002767b1239bb0080877499fe8f102ae3bd43e78b50b33` |
+| A household's 170 CKB deposit from the treasury | [0x31d7d05c…ee225b9](https://testnet.explorer.nervos.org/transaction/0x31d7d05c3ab976c3eb760f2ca500116942b75a1665f581e8ea49adf27ee225b9) |
+| That household cashing out: channel closed, balance to its own address | [0x280c15e2…b99aa943a](https://testnet.explorer.nervos.org/transaction/0x280c15e284cd36e1db390722c7f765db78fcf4dc02f03f01b8ea451b99aa943a) |
+| The operator cashing out its revenue while a home kept paying | [0x3902704e…5f648f526](https://testnet.explorer.nervos.org/transaction/0x3902704ed60e5d980952098517ff6ded215bb7cb71ed3df4af4b8885f648f526) |
+
 The tariff math, the invoice checks and the meter engine have unit tests (`pnpm test`).
 
 ## Run it yourself
 
 You need Node 22 (`.nvmrc`), pnpm 10, Docker, a Postgres database (we use [Neon](https://neon.tech)), and
-testnet CKB from the [faucet](https://faucet.nervos.org). Full operating notes are in
-[docs/RUNBOOK.md](docs/RUNBOOK.md).
+testnet CKB from the [faucet](https://faucet.nervos.org).
 
 1. **Configure.** Copy `.env.example` to `.env` (`chmod 600 .env`) and fill it in. Every value is explained there.
    - Node key passwords and `SESSION_SECRET`: `openssl rand -base64 32`
@@ -348,7 +361,6 @@ infra/
 scripts/          node info, hub → operator channel, treasury, household simulator, RPC tokens,
                   encrypted backups and restore drill, secret scan
 spike/            the Phase 0 browser-node spike
-docs/             EVIDENCE.md (testnet results), RUNBOOK.md (operating notes)
 .railway/         Railway configuration as code
 .github/          uptime check every 10 minutes
 ```
@@ -366,6 +378,10 @@ docs/             EVIDENCE.md (testnet results), RUNBOOK.md (operating notes)
 
 **Next**
 
+- **Estates, then DisCos.** An estate or compound that sells power from a shared generator or solar system can
+  bill each flat for what it used. For a distribution company, Wattify replaces the prepaid token: homes pay as
+  they use, with a receipt for every payment, and no bill is ever estimated. Both need a meter Wattify can read
+  and switch (below).
 - **Hardware meters.** The meter engine already talks to a `MeterAdapter` interface (`readPower`,
   `setRelay`, `status`). A smart plug or relay meter is the first target, and the simulated meter is
   swapped out.

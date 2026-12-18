@@ -1,6 +1,6 @@
 import { defineRailway, github, preserve, project, service, volume } from "railway/iac";
 
-// Wattify on Railway (docs/RUNBOOK.md, "Railway"): Caddy in front of web and api, as in Compose, and the
+// Wattify on Railway: Caddy in front of web and api, as in Compose, and the
 // Fiber nodes with their data on a volume. Values marked fromDotenv are set from .env with
 // `railway variable set --stdin`, so no secret is ever written here.
 const REPO = "NueloSE/wattify";

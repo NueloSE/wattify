@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Wattify",
     short_name: "Wattify",
-    description: "Solar power for your home, paid for by the watt-hour.",
+    description: "Electricity for your home, paid for by the watt-hour.",
     start_url: "/home",
     display: "standalone",
     orientation: "portrait",

@@ -1,5 +1,4 @@
 export const REPO = "https://github.com/NueloSE/wattify";
-export const EVIDENCE = `${REPO}/blob/main/docs/EVIDENCE.md`;
 
 /** The landing page's main button: amber, with a light that sweeps across it on hover. */
 export const primary =

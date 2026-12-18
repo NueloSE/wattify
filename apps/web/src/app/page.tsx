@@ -3,12 +3,12 @@ import Link from "next/link";
 import type { ReactNode, SVGProps } from "react";
 import { ArrowUpRightIcon, CheckIcon, ChevronIcon, KeyIcon, PowerIcon, ShieldIcon, SlidersIcon } from "@/components/icons";
 import { Hero } from "@/components/landing/hero";
-import { EVIDENCE, primary, REPO } from "@/components/landing/links";
+import { primary, REPO } from "@/components/landing/links";
 import { AgentMock, OperatorMock, PowerMock, ReceiptMock } from "@/components/landing/mocks";
 import { Reveal } from "@/components/landing/reveal";
 import { Wordmark } from "@/components/logo";
 
-export const metadata = { title: "Wattify · Solar power, paid by the watt-hour" };
+export const metadata = { title: "Wattify · Electricity, paid by the watt-hour" };
 
 // Only the landing page sets a phrase of each headline in an italic serif.
 const serif = Instrument_Serif({ weight: "400", style: "italic", subsets: ["latin"], variable: "--font-serif" });
@@ -26,6 +26,7 @@ export default function Landing() {
       <HowItWorks />
       <Promises />
       <Fiber />
+      <Suppliers />
       <Questions />
       <Closing />
     </div>
@@ -64,8 +65,8 @@ const STEPS: { who: string; title: string; text: string; wash: string; span?: st
   },
   {
     who: "Operator",
-    title: "The mini-grid is paid as it runs",
-    text: "Money reaches the operator while the power flows, not at the end of the month, so no home ever owes the grid.",
+    title: "The supplier is paid as power flows",
+    text: "Money reaches the supplier while the power flows, not at the end of the month. No bills to chase, and no debts to argue over.",
     wash: "wash-dusk",
     span: "lg:col-span-2",
     mock: <OperatorMock />,
@@ -81,8 +82,8 @@ function HowItWorks() {
           Pay for power <span className="t-accent">the way you use it.</span>
         </h2>
         <p className="mx-auto mt-5 max-w-xl text-lg text-muted text-pretty">
-          No units to buy in advance and no bill at the end of the month. Your phone pays the mini-grid a little at a time,
-          for exactly the energy your home draws.
+          No estimated bills and no units to buy first. Your phone pays your power supplier a little at a time, for
+          exactly the energy your meter measures.
         </p>
       </Reveal>
 
@@ -118,14 +119,14 @@ const PROMISES: [(p: SVGProps<SVGSVGElement>) => ReactNode, string, string][] = 
   [
     ShieldIcon,
     "Send your payment elsewhere",
-    "The mini-grid's key is built into the app. Even a hacked server can't point your payment at anyone else.",
+    "The supplier's key is built into the app. Even a hacked server can't point your payment at anyone else.",
   ],
   [
     SlidersIcon,
     "Take more than your limit",
     "Your phone refuses any invoice that doesn't match its quote, costs over 0.1 CKB, or would pass the limit you set.",
   ],
-  [CheckIcon, "Fake a payment", "Credit is added only when the mini-grid's own Fiber node reports the payment as Paid."],
+  [CheckIcon, "Fake a payment", "Credit is added only when the supplier's own Fiber node reports the payment as Paid."],
   [PowerIcon, "Charge you after you switch off", "The paying stops with the power. Anything you paid ahead stays on your meter."],
 ];
 
@@ -162,14 +163,14 @@ function Promises() {
 const ROUTE: [string, string, string][] = [
   ["Your phone", "pays ₦0.0202", "A Fiber node in the browser"],
   ["The agent's hub", "keeps 1%", "Finds the route, earns the fee"],
-  ["The mini-grid", "receives ₦0.02", "Issues the invoice, sees it Paid"],
+  ["Your power supplier", "receives ₦0.02", "Issues the invoice, sees it Paid"],
 ];
 
 const PROOF: [string, string, string, string, string][] = [
   [
     "Fiber · fnn 0.10.1",
     "Three real Fiber nodes",
-    "Each home's node runs in its browser as WebAssembly. The agent's hub and the mini-grid run fnn on our server.",
+    "Each home's node runs in its browser as WebAssembly. The agent's hub and the supplier run fnn on our server.",
     `${REPO}#how-wattify-uses-fiber`,
     "How it uses Fiber",
   ],
@@ -177,8 +178,8 @@ const PROOF: [string, string, string, string, string][] = [
     "CKB testnet",
     "Channels on chain",
     "Each home gets a refundable 170 CKB deposit and a 200 CKB channel from the hub. Cashing out closes it on CKB.",
-    EVIDENCE,
-    "Measurements and hashes",
+    `${REPO}#measured-on-testnet`,
+    "Results and transactions",
   ],
   [
     "WebAuthn · PRF",
@@ -250,10 +251,57 @@ function Fiber() {
   );
 }
 
+const SUPPLIERS: [string, string, string][] = [
+  ["Live in this demo", "Solar mini-grids", "Towns and villages the national grid doesn't reach. The operator owns the meters, so it can start today."],
+  ["Next", "Estates and compounds", "Power from a shared generator or solar system, paid for flat by flat for what each one used."],
+  ["Later", "Power companies (DisCos)", "Homes pay as they use instead of buying units first: no token to type in and no bill to estimate."],
+];
+
+function Suppliers() {
+  return (
+    <section aria-labelledby="suppliers-title" className="px-5 py-24 sm:py-32">
+      <Reveal className="mx-auto max-w-3xl text-center">
+        <p className={eyebrow}>Who sells the power</p>
+        <h2 id="suppliers-title" className={`${heading} mt-5`}>
+          One meter, <span className="t-accent">any supplier.</span>
+        </h2>
+        <p className="mx-auto mt-5 max-w-xl text-lg text-muted text-pretty">
+          Wattify doesn&rsquo;t mind where the power comes from. It needs a meter it can read and switch, and a supplier
+          who wants to be paid as the power flows.
+        </p>
+      </Reveal>
+      <Reveal className="relative mx-auto mt-14 max-w-6xl border border-border">
+        <Corners />
+        <ul className="grid gap-px bg-border md:grid-cols-3">
+          {SUPPLIERS.map(([stage, title, text], i) => (
+            <li key={title} className="flex flex-col bg-background p-6 sm:p-8">
+              <span
+                className={`self-start rounded-full px-2.5 py-0.5 text-xs font-medium ${i === 0 ? "bg-brand text-on-brand" : "border border-border text-muted"}`}
+              >
+                {stage}
+              </span>
+              <h3 className="mt-10 text-2xl font-medium tracking-tight">{title}</h3>
+              <p className="mt-2 text-muted text-pretty">{text}</p>
+            </li>
+          ))}
+        </ul>
+      </Reveal>
+    </section>
+  );
+}
+
 const QUESTIONS: [string, string][] = [
   [
     "Do I need to know anything about crypto?",
     "No. You pay an agent in cash and see everything in naira. CKB shows up only where it helps, like on a receipt.",
+  ],
+  [
+    "Will I ever get an estimated bill?",
+    "No. There is no bill to estimate: you pay for what your meter measures, a few seconds at a time, and every payment has a receipt you can check.",
+  ],
+  [
+    "How is this different from a prepaid meter?",
+    "There are no units to buy first and no token to type in. Your money stays in your own wallet until the power flows, you can cash out what you don't use, and every payment comes with a receipt.",
   ],
   [
     "What happens when my credit runs out?",
@@ -261,7 +309,7 @@ const QUESTIONS: [string, string][] = [
   ],
   [
     "Can Wattify take money from my wallet?",
-    "No. Only your phone holds the key, and it pays only the mini-grid's invoices, at the quoted price, inside the limit you set.",
+    "No. Only your phone holds the key, and it pays only your supplier's invoices, at the quoted price, inside the limit you set.",
   ],
   [
     "How do agents earn?",
@@ -337,8 +385,8 @@ const FOOTER: [string, [string, string][]][] = [
     "Project",
     [
       ["GitHub", REPO],
-      ["Evidence", EVIDENCE],
-      ["Runbook", `${REPO}/blob/main/docs/RUNBOOK.md`],
+      ["How it uses Fiber", `${REPO}#how-wattify-uses-fiber`],
+      ["Security", `${REPO}#security`],
     ],
   ],
 ];

@@ -10,7 +10,7 @@ const mono = Space_Mono({ weight: "400", subsets: ["latin"], variable: "--font-s
 
 export const metadata: Metadata = {
   title: "Wattify",
-  description: "Solar power for your home, paid for by the watt-hour.",
+  description: "Electricity for your home, paid for by the watt-hour.",
   appleWebApp: { capable: true, title: "Wattify", statusBarStyle: "default" },
 };
 

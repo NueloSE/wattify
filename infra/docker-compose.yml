@@ -1,5 +1,5 @@
 # The whole stack, on the Mac or a server. Every port is bound to 127.0.0.1 only; the outside world
-# reaches the app and the hub through Cloudflare Tunnel (see docs/RUNBOOK.md). Values come from the
+# reaches the app and the hub through Cloudflare Tunnel. Values come from the
 # repo's .env (pnpm passes --env-file); each container gets only the ones it needs.
 #   pnpm nodes:up   the Fiber nodes (for development with pnpm dev); rebuilds their image
 #   pnpm app:up     the nodes plus the production app: Caddy -> web + api (the "app" profile); rebuilds

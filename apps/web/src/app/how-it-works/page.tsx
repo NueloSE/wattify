@@ -26,7 +26,7 @@ export default function HowItWorks() {
         <header>
           <h1 className="text-3xl font-semibold tracking-tight text-balance">How Wattify works</h1>
           <p className="mt-2 text-lg text-muted text-pretty">
-            Your home pays for solar power a few naira at a time, only while the power is on.
+            Your home pays for power a few naira at a time, as the meter measures it, only while the power is on.
           </p>
         </header>
 

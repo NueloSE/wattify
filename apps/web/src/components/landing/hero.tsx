@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowUpRightIcon, ChevronIcon } from "../icons";
 import { Wordmark } from "../logo";
-import { EVIDENCE, primary, REPO } from "./links";
+import { primary, REPO } from "./links";
 import { LiveStats } from "./live-stats";
 
 // WebGL only in the browser, after the page's words: the scene is a picture, not content.
@@ -26,9 +26,6 @@ function Nav() {
         <a href="#fiber" className={link}>
           Why Fiber
         </a>
-        <a href={EVIDENCE} className={link}>
-          Evidence <ArrowUpRightIcon className="size-3.5" />
-        </a>
         <a href={REPO} className={link}>
           GitHub <ArrowUpRightIcon className="size-3.5" />
         </a>
@@ -45,7 +42,7 @@ function Nav() {
   );
 }
 
-/** The first screen: what Wattify is, a mini-grid that pays as it runs, and this deployment's real totals. */
+/** The first screen: what Wattify is, a home paying its mini-grid as the power runs, and this deployment's real totals. */
 export function Hero() {
   const [on, setOn] = useState(true);
   const [still, setStill] = useState(false);
@@ -77,11 +74,11 @@ export function Hero() {
 
       <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center px-5 pt-14 text-center sm:pt-20">
         <h1 id="hero-title" className="rise t-display max-w-4xl text-[46px] leading-[1.02] text-balance sm:text-7xl lg:text-[88px]">
-          Solar power, paid <span className="t-accent text-brand">by the watt-hour.</span>
+          Electricity, paid <span className="t-accent text-brand">by the watt-hour.</span>
         </h1>
         <p className="rise mt-6 max-w-xl text-lg text-muted text-pretty sm:text-xl" style={delay(120)}>
-          Your phone pays the mini-grid a few naira at a time, only while the power is on. Switch off and the paying
-          stops.
+          Your phone pays for power as the meter measures it, a few naira at a time. No estimated bills, and the paying
+          stops when you switch off.
         </p>
         <div className="rise mt-8 flex flex-col items-center gap-2 sm:flex-row" style={delay(240)}>
           <Link href="/join" className={primary}>
