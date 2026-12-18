@@ -34,7 +34,11 @@ Tailwind v4 `@theme` tokens, used as `bg-*`, `text-*`, `border-*`. Dark mode fol
 `.ink` in `globals.css` applies the dark tokens to one band whatever the phone's setting (the landing page's hero and its Fiber section).
 
 Only the landing page adds atmosphere: Instrument Serif italic for one phrase per headline, the dusk sky, film grain and
-tinted panels behind example screens. Household, agent and operator screens stay flat.
+tinted panels behind example screens.
+
+Household screens, sign-up and sign-in are warm glass (`Glass` in `components/glass.tsx`): always dark, see-through panels
+over a fixed dusk backdrop. Panels don't blur, so cheap phones stay smooth; only the floating tab bar does. Agent and
+operator screens stay flat.
 
 **Amber means power.** Use `brand` for anything that says "electricity is flowing" and for selection. It is a fill and signal colour only: on the light page it is 1.8:1, so never use it for text or as the only carrier of meaning. Ink text on an amber fill is fine (9.7:1). Put text next to the dot ("Power on"), not in amber.
 
