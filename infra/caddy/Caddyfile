@@ -5,9 +5,11 @@
 {
 	admin off
 	servers {
-		# Keep the client address forwarded by cloudflared (from the Docker host) or Railway's edge, which
-		# connects from 100.64.0.0/10.
-		trusted_proxies static private_ranges 100.64.0.0/10
+		# The client's address comes from the one header the edge in front sets on every request, replacing any
+		# copy the client sent: Cloudflare's CF-Connecting-IP (through cloudflared, from a private address) or,
+		# on Railway, X-Real-IP (through proxies at unpublished addresses, so railway.ts trusts every peer).
+		trusted_proxies static {$TRUSTED_PROXIES:private_ranges}
+		client_ip_headers {$CLIENT_IP_HEADER:CF-Connecting-IP}
 	}
 }
 
@@ -29,7 +31,10 @@
 		reverse_proxy fiber-nodes:8231
 	}
 	handle /api/* {
-		reverse_proxy {$API_UPSTREAM:api:4000}
+		reverse_proxy {$API_UPSTREAM:api:4000} {
+			# The api counts rate limits per client address: this one, not a chain of proxies.
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 	handle {
 		reverse_proxy {$WEB_UPSTREAM:web:3000}

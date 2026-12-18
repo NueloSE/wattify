@@ -79,6 +79,9 @@ export default defineRailway(() => {
       HUB_PUBLIC_HOST: nodes.env.RAILWAY_PUBLIC_DOMAIN,
       API_UPSTREAM: "api.railway.internal:4000",
       WEB_UPSTREAM: "web.railway.internal:3000",
+      // Only Railway's edge reaches Caddy (no TCP proxy, no service calls it), and it sets X-Real-IP on every request.
+      TRUSTED_PROXIES: "0.0.0.0/0 ::/0",
+      CLIENT_IP_HEADER: "X-Real-IP",
     },
   });
 
