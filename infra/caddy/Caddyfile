@@ -5,8 +5,9 @@
 {
 	admin off
 	servers {
-		# cloudflared reaches Caddy from the Docker host; keep the client address it forwards.
-		trusted_proxies static private_ranges
+		# Keep the client address forwarded by cloudflared (from the Docker host) or Railway's edge, which
+		# connects from 100.64.0.0/10.
+		trusted_proxies static private_ranges 100.64.0.0/10
 	}
 }
 
