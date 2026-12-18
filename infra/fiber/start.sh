@@ -63,6 +63,8 @@ rpc() { curl -sf -H 'content-type: application/json' -H "authorization: Bearer $
   echo "[start] hub connected to operator"
 ) &
 
+# tini -g sends SIGTERM to every process; let the nodes finish saving before the container exits.
+trap 'wait; exit 0' TERM INT
 wait -n "$HUB_PID" "$OPERATOR_PID" "$PROXY_PID"
 echo "[start] a process exited; stopping container" >&2
 exit 1

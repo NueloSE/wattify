@@ -19,6 +19,7 @@ export default defineRailway(() => {
     volumeMounts: { "/data": { ...volume("fiber-data", { region: EUROPE }), backupSchedules: ["DAILY"] } },
     env: {
       RAILWAY_RUN_UID: "0", // the volume belongs to root; start.sh hands it to the fiber user
+      RAILWAY_DEPLOYMENT_DRAINING_SECONDS: "60", // time to save between SIGTERM and SIGKILL (default 0)
       RPC_HOST: "0.0.0.0",
       ...fromDotenv(
         "HUB_KEY_PASSWORD",

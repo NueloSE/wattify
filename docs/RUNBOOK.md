@@ -16,6 +16,20 @@ fallback. Only one copy of the nodes may ever run: while they are on Railway, th
 - **Spending:** Hobby includes $5 of usage a month (the app uses about that). Workspace Usage: alert at $5,
   hard limit at $10; at the hard limit Railway stops the app.
 - **Logs:** `railway logs --service <service>`; a shell: `railway ssh --service <service>`.
+- **Backups:** `pnpm backup --railway` (the same encrypted files as on the Mac), besides Railway's daily
+  volume backup.
+
+**Moving the nodes** (Mac to Railway, or back the other way):
+1. Pause where they are going: `railway variable set NODES_PAUSED=<why> --service fiber-nodes` (on the Mac:
+   `NODES_PAUSED=<why>` in `.env`). The container stays up without the nodes.
+2. Stop them where they run, with time to flush: `docker compose ... stop` on the Mac, or set
+   `NODES_PAUSED` on Railway.
+3. Copy all of `/data` across while both are stopped, for example from the Mac:
+   `docker run --rm -u 0 -v wattify_fiber-data:/data:ro --entrypoint tar wattify-fiber-nodes -C /data -cz . | railway ssh --service fiber-nodes -- 'tar -xz -C /data'`,
+   and compare `find /data -type f -exec sha256sum {} +` on both sides.
+4. Pause the old place for good (`NODES_PAUSED` in `.env`, or on Railway), then clear `NODES_PAUSED` on the
+   new one: `railway variable delete NODES_PAUSED --service fiber-nodes`. The logs must say
+   `hub connected to operator` and never `generated a new key`.
 
 ## Start everything (Mac)
 ```bash
