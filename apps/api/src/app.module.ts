@@ -9,6 +9,7 @@ import { DbModule } from "./db.module.js";
 import { ENV, loadEnv } from "./env.js";
 import { FiberModule } from "./fiber/fiber.module.js";
 import { HealthController } from "./health/health.controller.js";
+import { StatsController } from "./health/stats.controller.js";
 import { HouseholdModule } from "./household/household.module.js";
 import { MetersModule } from "./meters/meters.module.js";
 import { OnboardingModule } from "./onboarding/onboarding.module.js";
@@ -28,7 +29,7 @@ class EnvModule {}
     EnvModule, DbModule, AuditModule, FiberModule, AuthModule, MetersModule, OnboardingModule, BillingModule,
     AgentModule, HouseholdModule, OperatorModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, StatsController],
   providers: [{ provide: APP_GUARD, useClass: UserThrottlerGuard }],
 })
 export class AppModule {}
