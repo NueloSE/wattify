@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { button, input } from "@/components/button";
+import { Glass } from "@/components/glass";
 import { Wordmark } from "@/components/logo";
 import { homeFor } from "@/lib/account";
 import { markNewWallet } from "@/lib/household";
@@ -33,7 +34,7 @@ export default function Join() {
   }
 
   return (
-    <>
+    <Glass>
       <Link href="/" aria-label="Wattify home" className="self-start">
         <Wordmark />
       </Link>
@@ -85,6 +86,6 @@ export default function Join() {
           </Link>
         </p>
       </form>
-    </>
+    </Glass>
   );
 }

@@ -9,15 +9,15 @@ const variants = {
 };
 
 const sizes = {
-  md: "min-h-12 rounded-xl px-5",
-  lg: "min-h-14 rounded-2xl px-6 text-lg",
+  md: "min-h-12 rounded-full px-5",
+  lg: "min-h-14 rounded-full px-6 text-lg",
 };
 
 /** Classes for a button or a link that looks like one. */
 export const button = (variant: keyof typeof variants = "primary", size: keyof typeof sizes = "md") =>
   `${base} ${variants[variant]} ${sizes[size]}`;
 
-export const card = "rounded-2xl border border-border bg-surface p-5";
+export const card = "rounded-3xl border border-border bg-surface p-5 shadow-[inset_0_1px_0_oklch(1_0_0/0.07)]";
 
 export const input =
   "min-h-12 w-full rounded-xl border border-border bg-background px-4 text-base " +

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { button } from "@/components/button";
+import { Glass } from "@/components/glass";
 import { Wordmark } from "@/components/logo";
 import { homeFor } from "@/lib/account";
 import { passkeyError, signIn } from "@/lib/passkey";
@@ -28,7 +29,7 @@ export default function Login() {
   }
 
   return (
-    <>
+    <Glass>
       <Link href="/" aria-label="Wattify home" className="self-start">
         <Wordmark />
       </Link>
@@ -49,6 +50,6 @@ export default function Login() {
           </Link>
         </p>
       </section>
-    </>
+    </Glass>
   );
 }

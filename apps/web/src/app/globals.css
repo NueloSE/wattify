@@ -199,3 +199,22 @@
     filter: none;
   }
 }
+
+/* ── Household screens: warm glass ────────────────────────────────────────────────────────────
+   The dark tokens (.ink) with see-through panels over a dusk backdrop painted once. Panels don't blur:
+   the backdrop is smooth, and cheap phones pay for every blurred pixel. Only the tab bar blurs. */
+[data-glass] {
+  --color-surface: oklch(0.36 0.025 60 / 0.42);
+  --color-border: oklch(1 0 0 / 0.13);
+  --color-muted: oklch(0.75 0.012 70);
+  --color-accent-soft: oklch(0.8 0.15 75 / 0.18);
+}
+body:has([data-glass]) {
+  background-color: oklch(0.14 0.01 70);
+}
+.glass-sky {
+  background:
+    radial-gradient(75% 40% at 90% 0%, oklch(0.55 0.11 60 / 0.5), transparent 70%),
+    radial-gradient(80% 45% at 0% 100%, oklch(0.42 0.08 45 / 0.45), transparent 70%),
+    linear-gradient(to bottom, oklch(0.2 0.02 60), oklch(0.13 0.01 60));
+}

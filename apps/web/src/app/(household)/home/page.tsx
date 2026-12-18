@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { button, card } from "@/components/button";
 import { Alert, Skeleton } from "@/components/header";
-import { CheckIcon } from "@/components/icons";
+import { CheckIcon, PowerIcon } from "@/components/icons";
 import { PowerFlow } from "@/components/power-flow";
-import { Wordmark } from "@/components/logo";
+import { Mark } from "@/components/logo";
 import { ckb, energy, explorerTx, hoursOf, naira, runtime, shortHash, wh } from "@/lib/format";
 import { useHousehold } from "@/lib/household";
 import { passkeyError, signIn } from "@/lib/passkey";
@@ -16,7 +16,7 @@ import { unlockWallet, type ChannelView } from "@/lib/wallet";
 const LOW_HOURS = 1 / 6; // ten minutes of what is chosen
 
 export default function Home() {
-  const { profile, walletState, channel, power, choice, setChoice } = useHousehold();
+  const { user, profile, walletState, channel, power, choice, setChoice } = useHousehold();
   const list = profile.data?.appliances ?? [];
   const chosen = choice ?? power.session?.load.map((a) => a.id) ?? list.slice(0, 1).map((a) => a.id);
   const load = list.filter((a) => chosen.includes(a.id));
@@ -24,9 +24,12 @@ export default function Home() {
 
   return (
     <>
-      <header className="flex items-center justify-between">
-        <Wordmark />
-        {profile.data?.meter && <span className="text-sm text-muted">{profile.data.meter} · simulated meter</span>}
+      <header className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-sm text-muted">{profile.data?.meter ? `${profile.data.meter} · simulated meter` : "Welcome home"}</p>
+          <p className="mt-1 truncate text-3xl font-medium tracking-tight">Hi, {user.displayName}</p>
+        </div>
+        <Mark className="size-11 shrink-0" />
       </header>
       {profile.error && <Alert>{profile.error}</Alert>}
       {!profile.data ? (
@@ -270,7 +273,7 @@ function PowerSection(props: {
           {props.appliances.map((a) => (
             <label
               key={a.id}
-              className="group flex min-h-16 cursor-pointer flex-col justify-center rounded-xl border border-border bg-surface px-4 py-2 has-checked:border-brand has-checked:bg-accent-soft has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-not-allowed has-disabled:opacity-50"
+              className="group flex min-h-28 cursor-pointer flex-col justify-between gap-3 rounded-3xl border border-border bg-surface p-4 shadow-[inset_0_1px_0_oklch(1_0_0/0.07)] has-checked:border-brand/50 has-checked:bg-accent-soft has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:cursor-not-allowed has-disabled:opacity-50"
             >
               <input
                 type="checkbox"
@@ -279,13 +282,20 @@ function PowerSection(props: {
                 onChange={() => toggle(a.id)}
                 className="sr-only"
               />
-              <span className="font-medium">{a.name}</span>
-              <span className="text-sm text-muted tabular-nums group-has-checked:text-foreground">{a.watts.toLocaleString("en-NG")} W</span>
+              <span className="text-lg leading-snug font-medium">{a.name}</span>
+              <span className="flex items-end justify-between gap-2">
+                <span className="text-sm text-muted tabular-nums group-has-checked:text-foreground">
+                  {a.watts.toLocaleString("en-NG")} W
+                </span>
+                <span aria-hidden className="flex h-7 w-12 shrink-0 items-center rounded-full bg-foreground/15 p-1 group-has-checked:bg-brand">
+                  <span className="size-5 rounded-full bg-foreground shadow motion-safe:transition-transform group-has-checked:translate-x-5" />
+                </span>
+              </span>
             </label>
           ))}
           <Link
             href="/home/appliances"
-            className="flex min-h-16 items-center justify-center rounded-xl border border-dashed border-border px-4 py-2 font-medium text-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-28 items-center justify-center rounded-3xl border border-dashed border-border p-4 font-medium text-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             + Add your own
           </Link>
@@ -293,7 +303,8 @@ function PowerSection(props: {
       </fieldset>
       {power.error && <Alert>{power.error}</Alert>}
       {power.session ? (
-        <button type="button" onClick={power.stop} className={button("secondary", "lg")}>
+        <button type="button" onClick={power.stop} className={`${button("secondary", "lg")} gap-3`}>
+          <PowerIcon className="size-5" />
           Turn power off
         </button>
       ) : (
@@ -301,8 +312,9 @@ function PowerSection(props: {
           type="button"
           onClick={() => power.start(chosen)}
           disabled={!canPay || chosen.length === 0}
-          className={button("primary", "lg")}
+          className={`${button("primary", "lg")} gap-3`}
         >
+          <PowerIcon className="size-5" />
           Turn power on
         </button>
       )}
@@ -330,35 +342,27 @@ function Live({ tariff }: { tariff: Tariff }) {
 
   return (
     <section aria-label="Live power" className={card}>
-      <div className="flex items-center justify-between">
-        <span
-          aria-live="polite"
-          className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold"
-        >
-          <span className={`size-2.5 rounded-full ${reading.powerOn ? "bg-brand motion-safe:animate-pulse" : "bg-border"}`} />
-          {reading.powerOn ? "Power on" : "Waiting for payment"}
-        </span>
-        <span className="text-sm text-muted tabular-nums">{reading.watts.toFixed(0)} W</span>
-      </div>
+      <span
+        aria-live="polite"
+        className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold"
+      >
+        <span className={`size-2.5 rounded-full ${reading.powerOn ? "bg-brand motion-safe:animate-pulse" : "bg-border"}`} />
+        {reading.powerOn ? "Power on" : "Waiting for payment"}
+      </span>
+      <Dial watts={reading.watts} ahead={ahead} />
       <PowerFlow on={reading.powerOn} />
-      <p className="mt-4 text-sm text-muted">Used this session</p>
-      <p className="text-4xl font-bold tracking-tight tabular-nums">{energy(used)}</p>
-      <p className="mt-1 text-sm text-muted tabular-nums">
-        {naira(stats?.paidShannon ?? 0n, tariff)} paid · {stats?.payments ?? 0} payments
-      </p>
 
-      <div className="mt-4">
-        <div className="flex justify-between text-sm">
-          <span className="text-muted">Paid ahead</span>
-          <span className="tabular-nums">{Math.round(ahead)} s</span>
+      <dl className="mt-5 grid grid-cols-2 gap-3">
+        <div>
+          <dt className="text-sm text-muted">Used this session</dt>
+          <dd className="text-2xl font-semibold tracking-tight tabular-nums">{energy(used)}</dd>
         </div>
-        <div className="mt-1 h-2 overflow-hidden rounded-full bg-accent-soft">
-          <div
-            className="h-full rounded-full bg-brand motion-safe:transition-[width] motion-safe:duration-700"
-            style={{ width: `${Math.min(100, (ahead / AHEAD_MAX_S) * 100)}%` }}
-          />
+        <div>
+          <dt className="text-sm text-muted">Paid</dt>
+          <dd className="text-2xl font-semibold tracking-tight tabular-nums">{naira(stats?.paidShannon ?? 0n, tariff)}</dd>
+          <dd className="text-sm text-muted tabular-nums">{stats?.payments ?? 0} payments</dd>
         </div>
-      </div>
+      </dl>
 
       <h2 className="mt-5 text-sm text-muted">Latest payments</h2>
       {stats?.recent.length ? (
@@ -377,5 +381,38 @@ function Live({ tariff }: { tariff: Tariff }) {
         <p className="mt-1 text-sm text-muted">The first payment is on its way…</p>
       )}
     </section>
+  );
+}
+
+const DIAL_DOTS = 33;
+
+/** Watts in the middle; the ring of dots shows how many seconds of power are already paid for. */
+function Dial({ watts, ahead }: { watts: number; ahead: number }) {
+  const lit = Math.round(Math.min(1, ahead / AHEAD_MAX_S) * DIAL_DOTS);
+  return (
+    <div className="relative mx-auto mt-2 aspect-square w-full max-w-64">
+      <svg viewBox="0 0 200 200" aria-hidden className="absolute inset-0 size-full">
+        {Array.from({ length: DIAL_DOTS }, (_, i) => {
+          const angle = ((135 + (270 * i) / (DIAL_DOTS - 1)) * Math.PI) / 180;
+          return (
+            <circle
+              key={i}
+              cx={100 + 92 * Math.cos(angle)}
+              cy={100 + 92 * Math.sin(angle)}
+              r={3.4}
+              className={`motion-safe:transition-colors motion-safe:duration-500 ${i < lit ? "fill-brand" : "fill-foreground/15"}`}
+            />
+          );
+        })}
+      </svg>
+      <div className="absolute inset-[16%] flex flex-col items-center justify-center rounded-full border border-border bg-surface shadow-[inset_0_1px_0_oklch(1_0_0/0.08),0_20px_40px_-16px_oklch(0_0_0/0.7)]">
+        <span className="text-sm text-muted">Using now</span>
+        <span className="text-5xl font-semibold tracking-tight tabular-nums">
+          {watts.toFixed(0)}
+          <span className="text-xl font-medium text-muted"> W</span>
+        </span>
+        <span className="mt-1 text-sm text-muted tabular-nums">{Math.round(ahead)} s paid ahead</span>
+      </div>
+    </div>
   );
 }
