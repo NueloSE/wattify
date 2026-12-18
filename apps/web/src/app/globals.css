@@ -69,3 +69,133 @@
     --color-ring: oklch(0.8 0.15 75);
   }
 }
+
+/* ── Landing page ─────────────────────────────────────────────────────────────────────────────
+   The landing page alone uses atmosphere (the sky, grain, tinted panels) and an italic serif for
+   one phrase per headline. Household screens stay flat (brand.md). */
+
+.t-display {
+  font-weight: 500;
+  letter-spacing: -0.045em;
+}
+.t-accent {
+  font-family: var(--font-serif), ui-serif, Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+/* Dusk behind the hero's mini-grid: a warm horizon under an ink sky. */
+.sky {
+  background:
+    radial-gradient(55% 40% at 50% 80%, oklch(0.62 0.13 62 / 0.5), transparent 70%),
+    radial-gradient(90% 55% at 50% 100%, oklch(0.36 0.08 52 / 0.85), transparent 75%),
+    linear-gradient(to bottom, oklch(0.12 0.01 70), oklch(0.15 0.02 62) 55%, oklch(0.19 0.035 56));
+}
+
+/* Film grain, so flat colour does not look rendered. */
+.grain {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+  background-size: 180px;
+}
+
+/* A crosshair where hairline frames meet; its colour is the text colour. */
+.plus {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  translate: -50% -50%;
+  pointer-events: none;
+  background:
+    linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat,
+    linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat;
+}
+
+/* Tinted panels: a soft wash of colour from the top edge. */
+.wash-amber {
+  background: radial-gradient(120% 90% at 50% 0%, oklch(0.8 0.15 75 / 0.24), transparent 75%), oklch(0.8 0.15 75 / 0.07);
+}
+.wash-clay {
+  background: radial-gradient(120% 90% at 50% 0%, oklch(0.66 0.13 38 / 0.18), transparent 75%), oklch(0.66 0.13 38 / 0.06);
+}
+.wash-sage {
+  background: radial-gradient(120% 90% at 50% 0%, oklch(0.68 0.09 150 / 0.2), transparent 75%), oklch(0.68 0.09 150 / 0.06);
+}
+.wash-dusk {
+  background: radial-gradient(120% 90% at 50% 0%, oklch(0.6 0.09 265 / 0.18), transparent 75%), oklch(0.6 0.09 265 / 0.06);
+}
+
+/* A light that sweeps across the main button on hover. */
+.sheen {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 25%, oklch(1 0 0 / 0.4) 50%, transparent 75%);
+  translate: -120% 0;
+  transition: translate 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sheen:hover::after {
+  translate: 120% 0;
+}
+
+/* The hero's copy rises into place; sections rise as they scroll in (Reveal). */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+    filter: blur(6px);
+  }
+}
+.rise {
+  animation: rise 1s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+.reveal {
+  transition-property: opacity, transform, filter;
+  transition-duration: 1s;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--d, 0ms);
+}
+.reveal:not(.is-in) {
+  opacity: 0;
+  transform: translateY(28px);
+  filter: blur(6px);
+}
+
+/* Rolling digits: each digit is a 0–9 strip that slides to its value. */
+.odo-col {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  height: 1em;
+  line-height: 1;
+}
+.odo-strip {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: flex;
+  flex-direction: column;
+  transition: transform 1.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation: none;
+  }
+  .reveal,
+  .odo-strip,
+  .sheen::after {
+    transition: none;
+  }
+  .reveal:not(.is-in) {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}

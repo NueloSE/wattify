@@ -21,7 +21,12 @@ const PAYMENT_PATH = new THREE.CatmullRomCurve3(CABLE_POINTS.map((p) => p.clone(
 
 const PULSES = 6;
 const COINS = 3;
-const CAMERA = { x: 0.3, y: 4.1, z: 9 };
+const FOV = 34;
+const TARGET = new THREE.Vector3(0, 0.8, 0);
+// From the island towards the camera: about 20° above it, a touch to the right.
+const VIEW = new THREE.Vector3(0.03, 0.37, 1).normalize();
+// What must stay in frame, in scene units: the island, the pole and the sun.
+const FIT = { width: 6.8, height: 4.6 };
 
 const damp = THREE.MathUtils.damp;
 
@@ -29,6 +34,7 @@ const damp = THREE.MathUtils.damp;
 function MiniGrid({ on, still }: { on: boolean; still: boolean }) {
   const level = useRef(on ? 1 : 0);
   const world = useRef<THREE.Group>(null);
+  const lean = useRef(new THREE.Vector2());
   const windows = useMemo(() => new THREE.MeshStandardMaterial({ color: "#2A2016", emissive: AMBER, emissiveIntensity: 0 }), []);
   const lamp = useRef<THREE.PointLight>(null);
   const pulses = useRef<THREE.Group>(null);
@@ -37,7 +43,7 @@ function MiniGrid({ on, still }: { on: boolean; still: boolean }) {
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => invalidate(), [on, invalidate]);
 
-  useFrame(({ clock, camera, pointer }, dt) => {
+  useFrame(({ clock, camera, pointer, size }, dt) => {
     const t = still ? 0 : clock.elapsedTime;
     level.current = still ? (on ? 1 : 0) : damp(level.current, on ? 1 : 0, 5, dt);
     const l = level.current;
@@ -56,10 +62,15 @@ function MiniGrid({ on, still }: { on: boolean; still: boolean }) {
 
     if (!still) {
       world.current!.rotation.y = -0.35 + Math.sin(t * 0.25) * 0.18;
-      camera.position.x = damp(camera.position.x, CAMERA.x + pointer.x * 0.9, 2.5, dt);
-      camera.position.y = damp(camera.position.y, CAMERA.y + pointer.y * 0.5, 2.5, dt);
+      lean.current.set(damp(lean.current.x, pointer.x, 2.5, dt), damp(lean.current.y, pointer.y, 2.5, dt));
     }
-    camera.lookAt(0, 0.7, 0);
+    // Stand back just far enough to fit the island in whatever box the canvas has.
+    const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    const distance = Math.max(FIT.height / (2 * half), FIT.width / (2 * half * (size.width / size.height)));
+    camera.position.copy(VIEW).multiplyScalar(distance).add(TARGET);
+    camera.position.x += lean.current.x * distance * 0.06;
+    camera.position.y += lean.current.y * distance * 0.04;
+    camera.lookAt(TARGET);
   });
 
   return (
@@ -154,7 +165,7 @@ function MiniGrid({ on, still }: { on: boolean; still: boolean }) {
       </group>
 
       {/* the sun */}
-      <mesh position={[-2.7, 2.6, -2.4]}>
+      <mesh position={[-2.7, 2, -2.4]}>
         <sphereGeometry args={[0.32, 32, 32]} />
         <meshBasicMaterial color="#FFD27A" toneMapped={false} />
       </mesh>
@@ -168,7 +179,7 @@ export default function PowerScene({ on, still, paused }: { on: boolean; still: 
       shadows="percentage"
       dpr={[1, 1.75]}
       frameloop={paused ? "never" : still ? "demand" : "always"}
-      camera={{ position: [CAMERA.x, CAMERA.y, CAMERA.z], fov: 36 }}
+      camera={{ fov: FOV }}
       gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
       fallback={null}
     >
