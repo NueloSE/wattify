@@ -254,7 +254,8 @@ up to the next shannon, so the operator is never paid short. Naira is a display 
 - **Household keys stay on the phone.**
   - The passkey's PRF output goes through HKDF-SHA256 to become two keys: the Fiber node key and the CKB key.
   - Both are derived in the browser, handed to the WASM node and wiped from memory.
-  - The same passkey recovers the same wallet on any device. No key is stored by the server or in the browser.
+  - No key is stored by the server or in the browser. The same passkey gives the same keys on any device, but an
+    open channel lives on the phone that set it up, so a household cashes out there before moving to another phone.
 - **The phone checks every invoice** before paying it (the list under [the payment loop](#the-payment-loop)).
   The operator's public key is fixed in the app at build time.
 - **Payments count only when the operator node says `Paid`.** The api never trusts the client's word.

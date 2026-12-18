@@ -184,7 +184,7 @@ const PROOF: [string, string, string, string, string][] = [
   [
     "WebAuthn · PRF",
     "A wallet in a passkey",
-    "A fingerprint or face scan makes the wallet, and the same passkey brings it back on a new phone.",
+    "A fingerprint or face scan opens the wallet. Its keys are worked out from the passkey on the phone, so there is no seed phrase to write down or lose.",
     `${REPO}#security`,
     "Security notes",
   ],
