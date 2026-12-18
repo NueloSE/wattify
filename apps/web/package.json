@@ -9,11 +9,13 @@
   },
   "dependencies": {
     "@nervosnetwork/fiber-js": "0.10.1",
+    "@react-three/fiber": "9.8.2",
     "@simplewebauthn/browser": "^14.2.0",
     "@wattify/shared": "workspace:*",
     "next": "16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "three": "0.187.0",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
@@ -21,6 +23,7 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "0.187.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.2"
   }
