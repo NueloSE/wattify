@@ -2,6 +2,9 @@ import { ccc } from "@ckb-ccc/core";
 import { Inject, Injectable } from "@nestjs/common";
 import { ENV, type Env } from "../env.js";
 
+/** Testnet commits a transaction a few blocks after proposing it: usually within a minute, at times several. */
+const COMMIT_WAIT_MS = 5 * 60_000;
+
 /** Testnet CKB wallet that funds channel reserves (fnn has no on-chain send). */
 @Injectable()
 export class Treasury {
@@ -26,13 +29,19 @@ export class Treasury {
     return { address: await this.signer.getRecommendedAddress(), balance: await this.balance(script) };
   }
 
-  /** Sends `ckb` CKB to `lock` and waits until the transaction is committed. */
+  /** Sends `ckb` CKB to `lock` and returns the transaction hash, before it is committed. */
   async send(lock: ccc.Script, ckb: number) {
     const tx = ccc.Transaction.from({ outputs: [{ lock, capacity: ccc.fixedPointFrom(ckb) }] });
     await tx.completeInputsByCapacity(this.signer);
     await tx.completeFeeBy(this.signer);
-    const hash = await this.signer.sendTransaction(tx);
-    await this.client.waitTransaction(hash);
-    return hash;
+    return this.signer.sendTransaction(tx);
+  }
+
+  async status(hash: string) {
+    return (await this.client.getTransaction(hash))?.status ?? "unknown";
+  }
+
+  async waitCommitted(hash: string) {
+    await this.client.waitTransaction(hash, 0, COMMIT_WAIT_MS);
   }
 }

@@ -21,7 +21,7 @@ export async function send(locks, ckb) {
   await tx.completeInputsByCapacity(signer);
   await tx.completeFeeBy(signer);
   const hash = await signer.sendTransaction(tx);
-  await client.waitTransaction(hash);
+  await client.waitTransaction(hash, 0, 5 * 60_000); // testnet can take minutes to commit
   return hash;
 }
 

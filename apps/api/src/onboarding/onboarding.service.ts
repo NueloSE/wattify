@@ -1,5 +1,5 @@
 import { ccc } from "@ckb-ccc/core";
-import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import { ConflictException, Inject, Injectable, Logger } from "@nestjs/common";
 import { households, users, type Db } from "@wattify/db";
 import type { ChannelBody, FiberConfig, OnboardingStatus } from "@wattify/shared";
 import { count, eq, gt, sql } from "drizzle-orm";
@@ -35,6 +35,7 @@ const isOpening = (c: HubChannel) =>
 
 @Injectable()
 export class OnboardingService {
+  private readonly logger = new Logger(OnboardingService.name);
   /** Channel requests in progress, by household. */
   private readonly jobs = new Map<string, OnboardingStatus>();
   private fiberConfig?: FiberConfig;
@@ -108,11 +109,14 @@ export class OnboardingService {
     if (running && running.state !== "failed") return running;
 
     await this.bindWallet(userId, body.pubkey);
-    const job: OnboardingStatus = { state: "opening" };
+    const job: OnboardingStatus = { state: "depositing" };
     this.jobs.set(household.id, job);
     this.open(household, body, job).then(
       () => this.jobs.delete(household.id),
-      (e: Error) => this.jobs.set(household.id, { state: "failed", error: e.message }),
+      (e: Error) => {
+        this.logger.error(`Wallet setup failed for household ${household.id}: ${e.message}`);
+        this.jobs.set(household.id, { state: "failed", error: e.message });
+      },
     );
     return job;
   }
@@ -141,14 +145,19 @@ export class OnboardingService {
 
     const lock = await this.treasury.lock(lockArgs);
     if ((await this.treasury.balance(lock)) < ccc.fixedPointFrom(DEPOSIT_CKB)) {
-      if (household.depositTx) throw new Error("Your wallet deposit has already been used");
-      await this.checkDailyLimit();
-      job.state = "depositing";
-      const tx = await this.treasury.send(lock, DEPOSIT_CKB);
-      await this.db.update(households).set({ depositTx: tx, depositAt: new Date() }).where(eq(households.id, household.id));
-      await this.audit.record(null, "household.deposit", household.id, { tx, ckb: DEPOSIT_CKB });
-      job.state = "opening";
+      let tx = household.depositTx;
+      const status = tx && (await this.treasury.status(tx));
+      if (status === "committed") throw new Error("Your wallet deposit has already been used");
+      if (!tx || status === "rejected" || status === "unknown") {
+        await this.checkDailyLimit();
+        tx = await this.treasury.send(lock, DEPOSIT_CKB);
+        // Recorded once sent, so a retry waits for this deposit instead of sending another.
+        await this.db.update(households).set({ depositTx: tx, depositAt: new Date() }).where(eq(households.id, household.id));
+        await this.audit.record(null, "household.deposit", household.id, { tx, ckb: DEPOSIT_CKB });
+      }
+      await this.treasury.waitCommitted(tx);
     }
+    job.state = "opening";
 
     // The browser may have only just connected; give the P2P handshake time to finish.
     for (let attempt = 1; ; attempt++) {
