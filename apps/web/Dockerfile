@@ -7,7 +7,9 @@ WORKDIR /repo
 COPY . .
 ARG NEXT_PUBLIC_OPERATOR_PUBKEY
 # The pnpm store and corepack's pnpm are build caches: a rebuild downloads only what they lack.
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store --mount=type=cache,id=corepack,target=/root/.cache/node/corepack \
+# Railway requires each cache id to start with s/<this service's id>- (literal: no variables).
+RUN --mount=type=cache,id=s/9645c4c5-44ca-4555-9bbe-417a9b2dab04-/pnpm/store,target=/pnpm/store \
+    --mount=type=cache,id=s/9645c4c5-44ca-4555-9bbe-417a9b2dab04-/root/.cache/node/corepack,target=/root/.cache/node/corepack \
     test -n "$NEXT_PUBLIC_OPERATOR_PUBKEY" \
  && pnpm install --frozen-lockfile --filter @wattify/web... \
  && pnpm --filter @wattify/web... build

@@ -1,6 +1,7 @@
 # One origin for the app (PLAN §6.4): /api goes to the api, everything else to the web app.
-# Cloudflare Tunnel terminates TLS and connects here over plain HTTP. The named tunnel sends both
-# hostnames here, so the hub's hostname is routed to its WebSocket (quick tunnels reach it directly).
+# Cloudflare Tunnel (or Railway's edge) terminates TLS and connects here over plain HTTP. The named
+# tunnel sends both hostnames here, so the hub's hostname is routed to its WebSocket (quick tunnels and
+# Railway reach it directly). Upstreams default to the Compose service names.
 {
 	admin off
 	servers {
@@ -27,9 +28,9 @@
 		reverse_proxy fiber-nodes:8231
 	}
 	handle /api/* {
-		reverse_proxy api:4000
+		reverse_proxy {$API_UPSTREAM:api:4000}
 	}
 	handle {
-		reverse_proxy web:3000
+		reverse_proxy {$WEB_UPSTREAM:web:3000}
 	}
 }

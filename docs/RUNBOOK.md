@@ -1,6 +1,23 @@
 # Wattify runbook
 
-## Start everything
+## Railway (production)
+`.railway/railway.ts` describes the project: Caddy in front of web and api, and the Fiber nodes with their
+data on a volume (backed up daily by Railway), all in Europe (Amsterdam). The Mac setup below is the
+fallback. Only one copy of the nodes may ever run: while they are on Railway, the Mac's stay stopped.
+
+- **Release:** migrate first from the Mac (`pnpm --filter @wattify/db migrate`; the owner role never goes to
+  Railway), then push to `main`. Railway rebuilds only the services whose files changed; only a change under
+  `infra/fiber/` restarts the nodes, so leave that alone near a demo.
+- **Settings:** edit `.railway/railway.ts`, then `railway config plan` and `railway config apply`. Values it
+  marks `fromDotenv` are set from `.env` without printing them:
+  `printf %s "$(grep ^KEY= .env | cut -d= -f2-)" | railway variable set KEY --stdin --service <service>`.
+- **Public addresses:** `railway domain --service caddy --port 3000` (the app) and
+  `railway domain --service fiber-nodes --port 8231` (the hub's WebSocket); nothing points at the RPC ports.
+- **Spending:** Hobby includes $5 of usage a month (the app uses about that). Workspace Usage: alert at $5,
+  hard limit at $10; at the hard limit Railway stops the app.
+- **Logs:** `railway logs --service <service>`; a shell: `railway ssh --service <service>`.
+
+## Start everything (Mac)
 ```bash
 pnpm app:up          # Fiber nodes, api, web and Caddy (127.0.0.1:3000) in Docker; waits until healthy
 pnpm tunnel:up       # the named tunnel: https://app.<domain> and wss://hub.<domain> (set up below)

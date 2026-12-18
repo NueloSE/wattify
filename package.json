@@ -31,5 +31,8 @@
     "secret:scan": "node scripts/secret-scan.mjs",
     "backup": "pnpm --filter @wattify/scripts backup",
     "restore:drill": "pnpm --filter @wattify/scripts restore:drill"
+  },
+  "devDependencies": {
+    "railway": "3.26.0"
   }
 }

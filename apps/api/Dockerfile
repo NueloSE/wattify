@@ -5,7 +5,9 @@ RUN corepack enable
 WORKDIR /repo
 COPY . .
 # The pnpm store and corepack's pnpm are build caches: a rebuild downloads only what they lack.
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store --mount=type=cache,id=corepack,target=/root/.cache/node/corepack \
+# Railway requires each cache id to start with s/<this service's id>- (literal: no variables).
+RUN --mount=type=cache,id=s/43cc9c89-befe-471f-9de0-280a3bead600-/pnpm/store,target=/pnpm/store \
+    --mount=type=cache,id=s/43cc9c89-befe-471f-9de0-280a3bead600-/root/.cache/node/corepack,target=/root/.cache/node/corepack \
     pnpm install --frozen-lockfile --filter @wattify/api... \
  && pnpm --filter @wattify/api... build \
  && pnpm --filter @wattify/api deploy --legacy --prod /out
