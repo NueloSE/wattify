@@ -15,7 +15,7 @@ export default defineRailway(() => {
   const nodes = service("fiber-nodes", {
     ...ALWAYS_ON,
     source: github(REPO, { branch: "main", rootDirectory: "infra/fiber" }),
-    build: { builder: "DOCKERFILE", watchPatterns: ["/infra/fiber/**"] },
+    build: { watchPatterns: ["/infra/fiber/**"] },
     // As Railway created it: its zone in Amsterdam and Hobby's 5 GB. Another value is a destructive change.
     volumeMounts: {
       "/data": { ...volume("fiber-data", { region: "europe-west4-drams3a", sizeMB: 5000 }), backupSchedules: ["DAILY"] },
@@ -74,7 +74,7 @@ export default defineRailway(() => {
   const caddy = service("caddy", {
     ...ALWAYS_ON,
     source: github(REPO, { branch: "main", rootDirectory: "infra/caddy" }),
-    build: { builder: "DOCKERFILE", watchPatterns: ["/infra/caddy/**"] },
+    build: { watchPatterns: ["/infra/caddy/**"] },
     env: {
       HUB_PUBLIC_HOST: nodes.env.RAILWAY_PUBLIC_DOMAIN,
       API_UPSTREAM: "api.railway.internal:4000",
