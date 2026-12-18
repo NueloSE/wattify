@@ -16,7 +16,10 @@ export default defineRailway(() => {
     ...ALWAYS_ON,
     source: github(REPO, { branch: "main", rootDirectory: "infra/fiber" }),
     build: { builder: "DOCKERFILE", watchPatterns: ["/infra/fiber/**"] },
-    volumeMounts: { "/data": { ...volume("fiber-data", { region: EUROPE }), backupSchedules: ["DAILY"] } },
+    // As Railway created it: its zone in Amsterdam and Hobby's 5 GB. Another value is a destructive change.
+    volumeMounts: {
+      "/data": { ...volume("fiber-data", { region: "europe-west4-drams3a", sizeMB: 5000 }), backupSchedules: ["DAILY"] },
+    },
     env: {
       RAILWAY_RUN_UID: "0", // the volume belongs to root; start.sh hands it to the fiber user
       RAILWAY_DEPLOYMENT_DRAINING_SECONDS: "60", // time to save between SIGTERM and SIGKILL (default 0)
