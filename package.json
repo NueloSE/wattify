@@ -7,9 +7,12 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --filter @wattify/api --filter @wattify/web dev",
-    "nodes:up": "docker compose -f infra/docker-compose.dev.yml up -d --build",
-    "nodes:down": "docker compose -f infra/docker-compose.dev.yml down",
-    "nodes:logs": "docker compose -f infra/docker-compose.dev.yml logs -f --tail 100",
+    "nodes:up": "docker compose --env-file .env -f infra/docker-compose.yml up -d --build",
+    "nodes:down": "docker compose --env-file .env -f infra/docker-compose.yml down",
+    "nodes:logs": "docker compose --env-file .env -f infra/docker-compose.yml logs -f --tail 100",
+    "app:up": "docker compose --env-file .env -f infra/docker-compose.yml --profile app build api web && docker compose --env-file .env -f infra/docker-compose.yml --profile app up -d",
+    "app:down": "docker compose --env-file .env -f infra/docker-compose.yml --profile app stop api web caddy",
+    "app:logs": "docker compose --env-file .env -f infra/docker-compose.yml --profile app logs -f --tail 100 api web caddy",
     "nodes:info": "pnpm --filter @wattify/scripts info",
     "channel:hub-operator": "pnpm --filter @wattify/scripts open:hub-operator",
     "pay:test": "pnpm --filter @wattify/scripts pay:test",
@@ -17,8 +20,12 @@
     "tunnels:stop": "infra/tunnel/quick-tunnels.sh stop",
     "spike": "pnpm --filter @wattify/spike-browser dev",
     "treasury": "pnpm --filter @wattify/scripts treasury",
-    "sim": "docker compose -f infra/docker-compose.dev.yml --profile test up -d --build household-sim && pnpm --filter @wattify/scripts sim",
+    "sim": "docker compose --env-file .env -f infra/docker-compose.yml --profile test up -d --build household-sim && pnpm --filter @wattify/scripts sim",
     "build": "pnpm -r --filter './packages/*' --filter './apps/*' build",
-    "test": "pnpm -r --filter './packages/*' --filter './apps/*' test"
+    "test": "pnpm -r --filter './packages/*' --filter './apps/*' test",
+    "rpc:tokens": "node scripts/rpc-tokens.mjs",
+    "secret:scan": "node scripts/secret-scan.mjs",
+    "backup": "pnpm --filter @wattify/scripts backup",
+    "restore:drill": "pnpm --filter @wattify/scripts restore:drill"
   }
 }

@@ -1,0 +1,31 @@
+# One origin for the app (PLAN §6.4): /api goes to the api, everything else to the web app.
+# Stage A: Cloudflare Tunnel terminates TLS and connects here over plain HTTP on 127.0.0.1.
+# Stage B: replace ":3000" with the domain and Caddy gets the certificate itself.
+{
+	admin off
+	servers {
+		# cloudflared reaches Caddy from the Docker host; keep the client address it forwards.
+		trusted_proxies static private_ranges
+	}
+}
+
+:3000 {
+	encode zstd gzip
+	# Page CSP comes from the web app (a fresh nonce per response); the rest applies to everything.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Resource-Policy same-origin
+		-Server
+		-X-Powered-By
+		-Via
+	}
+	handle /api/* {
+		reverse_proxy api:4000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

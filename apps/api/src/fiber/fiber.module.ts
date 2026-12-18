@@ -5,8 +5,12 @@ import { FiberRpc, HUB, OPERATOR } from "./fiber-rpc.js";
 @Global()
 @Module({
   providers: [
-    { provide: HUB, inject: [ENV], useFactory: (env: Env) => new FiberRpc(env.HUB_RPC_URL) },
-    { provide: OPERATOR, inject: [ENV], useFactory: (env: Env) => new FiberRpc(env.OPERATOR_RPC_URL) },
+    { provide: HUB, inject: [ENV], useFactory: (env: Env) => new FiberRpc(env.HUB_RPC_URL, env.HUB_RPC_TOKEN) },
+    {
+      provide: OPERATOR,
+      inject: [ENV],
+      useFactory: (env: Env) => new FiberRpc(env.OPERATOR_RPC_URL, env.OPERATOR_RPC_TOKEN),
+    },
   ],
   exports: [HUB, OPERATOR],
 })

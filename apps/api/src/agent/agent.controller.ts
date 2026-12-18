@@ -1,6 +1,8 @@
 import { Body, Controller, Get, Post, UseGuards } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 import { TopupBody, type SessionUser } from "@wattify/shared";
 import { CurrentUser, Roles, SessionGuard } from "../auth/session.guard.js";
+import { MONEY_LIMIT } from "../throttle.js";
 import { ZodPipe } from "../zod.pipe.js";
 import { AgentService } from "./agent.service.js";
 
@@ -26,6 +28,7 @@ export class AgentController {
   }
 
   @Post("topups")
+  @Throttle(MONEY_LIMIT)
   topup(@CurrentUser() user: SessionUser, @Body(new ZodPipe(TopupBody)) body: TopupBody) {
     return this.agent.topup(user.id, body);
   }

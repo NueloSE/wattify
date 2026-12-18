@@ -11,7 +11,8 @@ stop() { [ -f ".run/$1.pid" ] && kill "$(cat ".run/$1.pid")" 2>/dev/null || true
 start() {
   local name=$1 port=$2
   stop "$name"
-  nohup cloudflared tunnel --no-autoupdate --url "http://localhost:$port" > ".run/$name.log" 2>&1 &
+  # HTTP/2 over TCP 443 rather than QUIC: QUIC is UDP, which many hotspots and shared networks drop.
+  nohup cloudflared tunnel --no-autoupdate --protocol http2 --url "http://localhost:$port" > ".run/$name.log" 2>&1 &
   echo $! > ".run/$name.pid"
 }
 host_of() {

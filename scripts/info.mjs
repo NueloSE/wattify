@@ -3,10 +3,10 @@ import { NODES, rpc, toCkb } from "./rpc.mjs";
 
 const client = new ccc.ClientPublicTestnet();
 
-for (const [name, url] of Object.entries(NODES)) {
-  const { pubkey, default_funding_lock_script: s } = await rpc(url, "node_info");
+for (const [name, node] of Object.entries(NODES)) {
+  const { pubkey, default_funding_lock_script: s } = await rpc(node, "node_info");
   const lock = ccc.Script.from({ codeHash: s.code_hash, hashType: s.hash_type, args: s.args });
-  const { channels } = await rpc(url, "list_channels", {});
+  const { channels } = await rpc(node, "list_channels", {});
 
   console.log(`\n${name}\n  pubkey  ${pubkey}`);
   console.log(`  address ${ccc.Address.fromScript(lock, client)}`);

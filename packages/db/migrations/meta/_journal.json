@@ -29,6 +29,13 @@
       "when": 1797519789063,
       "tag": "0003_drop_session_appliance",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797537788746,
+      "tag": "0004_pending_topups",
+      "breakpoints": true
     }
   ]
 }

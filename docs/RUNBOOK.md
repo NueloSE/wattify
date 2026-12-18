@@ -2,12 +2,16 @@
 
 ## Start everything
 ```bash
-pnpm nodes:up        # hub + operator Fiber nodes + websocat (Docker)
 pnpm tunnels         # two quick tunnels; writes HUB_PUBLIC_HOST and APP_ORIGIN into .env, prints the app URL
-pnpm dev             # api (127.0.0.1:4000) + web (:3000); restart after `pnpm tunnels`
+pnpm app:up          # Fiber nodes, api, web and Caddy (127.0.0.1:3000) in Docker; run again after `pnpm tunnels`
+                     # or a code change (rebuilds web and api only; the nodes keep running)
 caffeinate -dims &   # keep the Mac awake while hosting
 ```
-Stop: `pnpm tunnels:stop`, Ctrl-C `pnpm dev`, `pnpm nodes:down` (never `down -v`: that deletes node data).
+Stop: `pnpm tunnels:stop`, `pnpm app:down` (api, web, Caddy), `pnpm nodes:down` (never `down -v`: that
+deletes node data). Logs: `pnpm app:logs`.
+
+For development, run `pnpm nodes:up` and `pnpm dev` (api on 127.0.0.1:4000, web on :3000, hot reload)
+instead of `pnpm app:up`: both use ports 3000 and 4000, so stop one before starting the other.
 
 Working on this Mac only: set `APP_ORIGIN=http://localhost:3000` in `.env` and open that URL
 (Chrome; passkeys are bound to the hostname in `APP_ORIGIN`).
@@ -18,7 +22,9 @@ The Phase 0 spike page instead: `APP_PORT=5173 pnpm tunnels`, then `pnpm spike`.
 nvm use                             # Node 22 (.nvmrc)
 pnpm install
 pnpm build                          # shared packages, api and web
-pnpm --filter @wattify/db migrate   # schema on Neon
+pnpm --filter @wattify/db migrate   # schema on Neon (as the owner, MIGRATION_DATABASE_URL)
+pnpm --filter @wattify/db roles     # the api's own database role, from DATABASE_URL
+pnpm rpc:tokens                     # Biscuit keys and tokens for both nodes, written into .env
 pnpm --filter @wattify/db seed      # tariff and five simulated meters (no credit)
 pnpm test
 ```
@@ -80,15 +86,40 @@ pnpm nodes:logs
 4. On a phone (mobile data), open the app URL, paste `SPIKE_TOKEN` from `.env`,
    **Create passkey**, **Ask hub to open a channel**, wait for READY, then **Pay ×10**.
 
-## Keys and backups (do this as soon as the nodes have funds)
-- Node keys live in the Docker volume `wattify_fiber-data` (`/data/hub`, `/data/operator`),
-  encrypted with the passwords in `.env`.
-- Back up once, offline, in two places: `.env` and the key folders:
-  `docker compose -f infra/docker-compose.dev.yml exec fiber-nodes tar czf - /data/hub/ckb /data/operator/ckb > keys-$(date +%F).tgz`
-  then encrypt it (`age -p keys-*.tgz > keys.tgz.age`) and delete the plain file.
-- Never restore an old copy of node data and keep running it (see PLAN §6.5).
+## Security checks
+- `pnpm secret:scan`: looks for every secret in `.env` in the built images (including the browser
+  bundle) and in the containers' logs. Prints key names only.
+- Node RPC needs a Biscuit token (`Authorization: Bearer …`). The api's tokens allow only what it
+  uses; `scripts/rpc.mjs` uses the admin tokens. A new `pnpm rpc:tokens` revokes all old tokens:
+  then `pnpm app:up`.
+- The api is rate-limited per account (per client address before sign-in); `429` means wait a minute.
+
+## Keys and backups
+Node keys and channel state live in the Docker volume `wattify_fiber-data` (`/data/hub`,
+`/data/operator`); keys are encrypted with the passwords in `.env`. fnn writes its own backup there
+every day and about a minute after any channel change.
+- `pnpm backup` encrypts the newest backup of each node (`db`, `key`, `sk`) to `BACKUP_AGE_RECIPIENT`
+  and writes `backups/<node>-<time>.tar.gz.age`. Run it after channels change, and copy `backups/` off
+  the Mac.
+- The age identity that decrypts them (`~/.config/wattify/backup-identity.txt` when created) belongs
+  offline, in two places, apart from `.env`: whoever holds both can spend the nodes' funds.
+- `pnpm restore:drill <identity file> hub` (or `operator`) proves a backup restores: it decrypts the
+  newest one into a throwaway container on a network that can only read the CKB chain, then checks
+  the node identity, the CKB key and every channel against the live node. Nothing is sent anywhere,
+  and the container is removed afterwards.
+
+**Recovering a node** (its disk is lost). Never run two copies of a node, and never keep operating a
+restored one: the backup's channel state may be older than what the peers hold, and publishing it
+can lose that channel's funds (PLAN §6.5).
+1. Make sure the old node is stopped for good.
+2. Restore by hand (fnn 0.10.1's `--restore` is broken, nervosnetwork/fiber#1729):
+   `age -d -i <identity> backups/hub-….tar.gz.age | tar xz`, then copy `db` to
+   `/data/hub/fiber/store`, `key` to `/data/hub/ckb/key` and `sk` to `/data/hub/fiber/sk`
+   (as `scripts/restore-drill.mjs` does), and start the node.
+3. Close every channel cooperatively with `shutdown_channel`; on-chain funds need only the key.
+   Then open fresh channels.
 
 ## If a quick-tunnel hostname changes
-Run `pnpm tunnels` again and restart `pnpm dev`. Households must open the new URL; their
+Run `pnpm tunnels` again, then `pnpm app:up` (or restart `pnpm dev`). Households must open the new URL; their
 passkey is tied to the old hostname, so stage A passkeys are throwaway test identities.
 For anything users keep, use a named tunnel on our own domain (stable hostname).

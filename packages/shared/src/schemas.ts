@@ -279,7 +279,7 @@ export interface TopupView {
   household: string;
   naira: number;
   amountShannon: string;
-  paymentHash: string;
-  status: "succeeded" | "failed";
+  paymentHash: string | null;
+  status: "pending" | "succeeded" | "failed";
   createdAt: string;
 }

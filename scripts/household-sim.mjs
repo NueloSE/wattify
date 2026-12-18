@@ -3,7 +3,7 @@
 import { NODES, rpc, sleep, toCkb, toHex } from "./rpc.mjs";
 import * as treasury from "./treasury.mjs";
 
-const SIM = process.env.SIM_RPC_URL ?? "http://127.0.0.1:8247";
+const SIM = { url: process.env.SIM_RPC_URL ?? "http://127.0.0.1:8247" }; // test node: no RPC auth
 const AMOUNT = 1_000_000n; // 0.01 CKB
 
 const hub = (await rpc(NODES.hub, "node_info")).pubkey;

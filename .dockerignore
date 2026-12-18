@@ -1,0 +1,13 @@
+# Secrets never enter an image: the containers get their values from compose at run time.
+.env
+.env.*
+!.env.example
+**/node_modules
+**/dist
+**/.next
+**/*.tsbuildinfo
+.git
+.run
+backups
+spike
+infra/fiber/data

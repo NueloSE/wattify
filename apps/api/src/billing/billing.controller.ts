@@ -1,9 +1,11 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, UseGuards } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 import type { Db } from "@wattify/db";
 import { StartSessionBody, type SessionUser } from "@wattify/shared";
 import { CurrentUser, Roles, SessionGuard } from "../auth/session.guard.js";
 import { DB } from "../db.module.js";
 import { householdOf } from "../households.js";
+import { MONEY_LIMIT } from "../throttle.js";
 import { ZodPipe } from "../zod.pipe.js";
 import { BillingService } from "./billing.service.js";
 
@@ -22,6 +24,7 @@ export class BillingController {
   }
 
   @Post()
+  @Throttle(MONEY_LIMIT)
   async start(@CurrentUser() user: SessionUser, @Body(new ZodPipe(StartSessionBody)) body: StartSessionBody) {
     return this.billing.start(await this.household(user), body.appliances);
   }

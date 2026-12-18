@@ -1,9 +1,11 @@
-import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import {
+  ConflictException, Inject, Injectable, Logger, ServiceUnavailableException, type OnModuleDestroy, type OnModuleInit,
+} from "@nestjs/common";
 import { households, meters, ticks, topups, users, type Db } from "@wattify/db";
 import {
   SHANNONS_PER_CKB, toNaira, type AgentHousehold, type AgentSummary, type TopupBody, type TopupView,
 } from "@wattify/shared";
-import { and, count, desc, eq, gte, sql, sum, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gte, lt, sql, sum, type SQL } from "drizzle-orm";
 import { setTimeout as sleep } from "node:timers/promises";
 import { AuditService } from "../audit/audit.service.js";
 import { DB } from "../db.module.js";
@@ -16,16 +18,41 @@ interface Payment {
   payment_hash: string;
   status: "Created" | "Inflight" | "Success" | "Failed";
   failed_error?: string;
+  custom_records?: Record<string, string>;
 }
 
+type Topup = typeof topups.$inferSelect;
+
+/** Each top-up's payment carries the top-up's id under this record, so it can be found without its hash. */
+const TOPUP_RECORD = "0x5741";
+const tag = (id: number) => `0x${id.toString(16).padStart(16, "0")}`;
+/** How long the agent waits for the hub to confirm a top-up. */
+const WAIT_MS = 30_000;
+/** A top-up with no payment on the hub after this long was never sent. */
+const NEVER_SENT_MS = 10 * 60_000;
+const NOT_CONFIRMED =
+  "The hub has not confirmed this top-up yet. Do not send it again: it shows under your recent top-ups once it is through.";
+const FAILED = "Top-up failed. Nothing was sent, so you can try again.";
+
 @Injectable()
-export class AgentService {
+export class AgentService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(AgentService.name);
+  private timer?: NodeJS.Timeout;
+
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(HUB) private readonly hub: FiberRpc,
     private readonly onboarding: OnboardingService,
     private readonly audit: AuditService,
   ) {}
+
+  onModuleInit() {
+    this.timer = setInterval(() => this.settlePending().catch((e: Error) => this.logger.error(e.message)), WAIT_MS);
+  }
+
+  onModuleDestroy() {
+    clearInterval(this.timer);
+  }
 
   async households(): Promise<AgentHousehold[]> {
     const [rows, wallets] = await Promise.all([
@@ -62,29 +89,95 @@ export class AgentService {
       const most = Math.floor(toNaira(wallet.room, tariff)).toLocaleString("en-NG");
       throw new ConflictException(`${household.name}'s wallet can take up to ₦${most} more`);
     }
-    let payment = await this.hub.call<Payment>("send_payment", {
-      target_pubkey: household.pubkey,
-      amount: hex(amount),
-      keysend: true,
-    });
-    while (payment.status !== "Success" && payment.status !== "Failed") {
-      await sleep(200);
-      payment = await this.hub.call<Payment>("get_payment", { payment_hash: payment.payment_hash });
-    }
-
-    const status = payment.status === "Success" ? "succeeded" : "failed";
-    const [row] = await this.db
+    // On record before any money moves. If the hub stops answering, the payment may still go through, so
+    // the top-up stays pending (and the agent must not send it again) until settlePending() finds out.
+    let [topup] = await this.db
       .insert(topups)
-      .values({ agentId, householdId, naira, amountShannon: amount, paymentHash: payment.payment_hash, status })
+      .values({ agentId, householdId, naira, amountShannon: amount, status: "pending" })
       .returning();
-    await this.audit.record(agentId, `topup.${status}`, householdId, {
-      naira,
-      amountShannon: amount.toString(),
-      paymentHash: payment.payment_hash,
-      error: payment.failed_error,
+    const deadline = Date.now() + WAIT_MS;
+    let sent: Payment;
+    try {
+      sent = await this.hub.call<Payment>("send_payment", {
+        target_pubkey: household.pubkey,
+        amount: hex(amount),
+        keysend: true,
+        custom_records: { [TOPUP_RECORD]: tag(topup.id) },
+      });
+    } catch (e) {
+      if (e instanceof ServiceUnavailableException) throw new ServiceUnavailableException(NOT_CONFIRMED);
+      await this.finish(topup, null, "failed", (e as Error).message); // refused by the hub: nothing sent
+      throw new ConflictException(FAILED);
+    }
+    try {
+      [topup] = await this.db.update(topups).set({ paymentHash: sent.payment_hash }).where(eq(topups.id, topup.id)).returning();
+      while (topup.status === "pending" && Date.now() < deadline) {
+        await sleep(200);
+        topup = await this.settle(topup);
+      }
+    } catch {
+      // Lost the hub or the database mid-way: left pending for settlePending().
+    }
+    if (topup.status === "pending") throw new ServiceUnavailableException(NOT_CONFIRMED);
+    if (topup.status === "failed") throw new ConflictException(FAILED);
+    return this.view(topup, household.name);
+  }
+
+  /** Top-ups the hub had not confirmed when the agent was answered. */
+  private async settlePending() {
+    const pending = await this.db
+      .select()
+      .from(topups)
+      .where(and(eq(topups.status, "pending"), lt(topups.createdAt, new Date(Date.now() - WAIT_MS))));
+    for (const topup of pending) await this.settle(topup);
+  }
+
+  /** Records how a pending top-up's payment ended, if it has, and returns the top-up as it now stands. */
+  private async settle(topup: Topup): Promise<Topup> {
+    const payment = await this.payment(topup);
+    if (!payment) {
+      return Date.now() - topup.createdAt.getTime() < NEVER_SENT_MS ? topup : this.finish(topup, null, "failed");
+    }
+    if (payment.status === "Success") return this.finish(topup, payment.payment_hash, "succeeded");
+    if (payment.status === "Failed") return this.finish(topup, payment.payment_hash, "failed", payment.failed_error);
+    if (topup.paymentHash) return topup;
+    const [found] = await this.db
+      .update(topups)
+      .set({ paymentHash: payment.payment_hash })
+      .where(eq(topups.id, topup.id))
+      .returning();
+    return found;
+  }
+
+  /** The hub's payment for a top-up: by its hash, or by the record it carries if the hub never returned one. */
+  private async payment(topup: Topup): Promise<Payment | undefined> {
+    if (topup.paymentHash) return this.hub.call<Payment>("get_payment", { payment_hash: topup.paymentHash });
+    // fnn lists payments in hash order, so the whole list is searched.
+    for (let after: string | undefined; ; ) {
+      const page = await this.hub.call<{ payments: Payment[]; last_cursor?: string }>("list_payments", {
+        limit: hex(500),
+        after,
+      });
+      const found = page.payments.find((p) => p.custom_records?.[TOPUP_RECORD] === tag(topup.id));
+      if (found || page.payments.length === 0) return found;
+      after = page.last_cursor;
+    }
+  }
+
+  private async finish(topup: Topup, paymentHash: string | null, status: "succeeded" | "failed", error?: string) {
+    const [finished] = await this.db
+      .update(topups)
+      .set({ paymentHash, status })
+      .where(and(eq(topups.id, topup.id), eq(topups.status, "pending")))
+      .returning();
+    if (!finished) return topup; // settled by the other path meanwhile
+    await this.audit.record(topup.agentId, `topup.${status}`, topup.householdId, {
+      naira: topup.naira,
+      amountShannon: topup.amountShannon.toString(),
+      paymentHash,
+      error: error ?? (paymentHash ? undefined : "the hub never sent it"),
     });
-    if (status === "failed") throw new ConflictException(`Top-up failed: ${payment.failed_error}`);
-    return this.view(row, household.name);
+    return finished;
   }
 
   async recent(agentId: string): Promise<TopupView[]> {

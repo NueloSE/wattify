@@ -1,0 +1,106 @@
+# Stage-A stack. Every port is bound to 127.0.0.1 only; the outside world reaches the app and the hub
+# through Cloudflare Tunnel (see docs/RUNBOOK.md). Values come from the repo's .env (pnpm passes
+# --env-file); each container gets only the ones it needs.
+#   pnpm nodes:up   the Fiber nodes (for development with pnpm dev); rebuilds their image
+#   pnpm app:up     the nodes plus the production app: Caddy -> web + api (the "app" profile); rebuilds
+#                   only web and api, so deploying the app never restarts the nodes
+# The app takes the same ports as pnpm dev (3000, 4000), so only one of the two can run.
+name: wattify
+services:
+  fiber-nodes:
+    build: ./fiber
+    restart: unless-stopped
+    environment:
+      HUB_KEY_PASSWORD: ${HUB_KEY_PASSWORD:?}
+      OPERATOR_KEY_PASSWORD: ${OPERATOR_KEY_PASSWORD:?}
+      HUB_BISCUIT_PUBLIC_KEY: ${HUB_BISCUIT_PUBLIC_KEY:?}
+      OPERATOR_BISCUIT_PUBLIC_KEY: ${OPERATOR_BISCUIT_PUBLIC_KEY:?}
+      HUB_ADMIN_TOKEN: ${HUB_ADMIN_TOKEN:?}
+      OPERATOR_ADMIN_TOKEN: ${OPERATOR_ADMIN_TOKEN:?}
+    volumes:
+      - fiber-data:/data
+    ports:
+      - "127.0.0.1:8227:8227"   # hub RPC (api only)
+      - "127.0.0.1:8237:8237"   # operator RPC (api only)
+      - "127.0.0.1:8231:8231"   # websocat -> hub P2P (tunnelled as wss://<hub host>)
+    stop_grace_period: 60s
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+  # A native node that follows the phone's path (deposit, channel, top-up, trampoline payment),
+  # so the flow can be tested without a phone: `pnpm sim`.
+  household-sim:
+    profiles: [test]
+    build: ./fiber
+    environment:
+      HOUSEHOLD_SIM_KEY_PASSWORD: ${HOUSEHOLD_SIM_KEY_PASSWORD:?}
+    volumes:
+      - household-sim-data:/data
+    ports:
+      - "127.0.0.1:8247:8247"
+    entrypoint: ["/usr/bin/tini", "--", "bash", "-c"]
+    command:
+      - |
+        mkdir -p /data/ckb
+        [ -e /data/ckb/key ] || (umask 077; openssl rand -hex 32 > /data/ckb/key)
+        FIBER_SECRET_KEY_PASSWORD="$$HOUSEHOLD_SIM_KEY_PASSWORD" exec /opt/fnn/fnn \
+          -c /etc/wattify/household-sim.yml -d /data --rpc-listening-addr "$$(hostname -i | awk '{print $$1}'):8247"
+    stop_grace_period: 60s
+
+  api:
+    profiles: [app]
+    build: { context: .., dockerfile: apps/api/Dockerfile }
+    restart: unless-stopped
+    depends_on: [fiber-nodes]
+    environment:
+      HOST: 0.0.0.0
+      DATABASE_URL: ${DATABASE_URL:?}
+      SESSION_SECRET: ${SESSION_SECRET:?}
+      APP_ORIGIN: ${APP_ORIGIN:?}
+      HUB_PUBLIC_HOST: ${HUB_PUBLIC_HOST:?}
+      HUB_RPC_URL: http://fiber-nodes:8227
+      OPERATOR_RPC_URL: http://fiber-nodes:8237
+      HUB_RPC_TOKEN: ${HUB_RPC_TOKEN:?}
+      OPERATOR_RPC_TOKEN: ${OPERATOR_RPC_TOKEN:?}
+      AGENT_INVITE_CODE: ${AGENT_INVITE_CODE:?}
+      OPERATOR_INVITE_CODE: ${OPERATOR_INVITE_CODE:?}
+      TREASURY_KEY: ${TREASURY_KEY:?}
+      DEPOSITS_PER_DAY: ${DEPOSITS_PER_DAY:-20}
+    ports:
+      - "127.0.0.1:4000:4000"   # health checks and scripts; users come through Caddy
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+  web:
+    profiles: [app]
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args: { NEXT_PUBLIC_OPERATOR_PUBKEY: "${NEXT_PUBLIC_OPERATOR_PUBKEY:?}" }
+    restart: unless-stopped
+    environment:
+      HUB_PUBLIC_HOST: ${HUB_PUBLIC_HOST:?}   # the page CSP allows the hub's WebSocket
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+  caddy:
+    profiles: [app]
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    depends_on: [api, web]
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    ports:
+      - "127.0.0.1:3000:3000"   # the app tunnel's target
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+volumes:
+  caddy-data:
+  fiber-data:
+  household-sim-data:

@@ -30,7 +30,7 @@ export default function Agent() {
 function Console() {
   const summary = useApi<AgentSummary>("/agent/summary", 10_000);
   const households = useApi<AgentHousehold[]>("/agent/households", 10_000);
-  const recent = useApi<TopupView[]>("/agent/topups");
+  const recent = useApi<TopupView[]>("/agent/topups", 10_000);
   const error = summary.error ?? households.error;
 
   if (!summary.data || !households.data) return error ? <Alert>{error}</Alert> : <Skeleton className="h-96" />;
@@ -130,7 +130,7 @@ function Topup(props: { households: AgentHousehold[]; tariff: Tariff; onSent: ()
           {ckb(BigInt(sent.topup.amountShannon))} CKB reached their wallet over Fiber in {sent.seconds.toFixed(1)} s.
         </p>
         <p className="flex items-center gap-2 text-sm text-muted">
-          Payment <CopyHash hash={sent.topup.paymentHash} />
+          Payment <CopyHash hash={sent.topup.paymentHash!} />
         </p>
         <button type="button" onClick={reset} className={button()}>
           Top up someone else
@@ -318,12 +318,16 @@ function Recent({ topups }: { topups?: TopupView[] }) {
               <div>
                 <p className="font-medium">{t.household}</p>
                 <p className="text-sm text-muted">{dateTime(t.createdAt)}</p>
-                {t.status === "succeeded" && <CopyHash hash={t.paymentHash} />}
+                {t.status === "succeeded" && <CopyHash hash={t.paymentHash!} />}
               </div>
               <div className="text-right tabular-nums">
                 <p className="font-semibold">₦{t.naira.toLocaleString("en-NG")}</p>
                 <p className="text-sm text-muted">
-                  {t.status === "succeeded" ? `${ckb(BigInt(t.amountShannon))} CKB` : "Failed"}
+                  {t.status === "succeeded"
+                    ? `${ckb(BigInt(t.amountShannon))} CKB`
+                    : t.status === "pending"
+                      ? "Waiting for the hub"
+                      : "Failed"}
                 </p>
               </div>
             </li>

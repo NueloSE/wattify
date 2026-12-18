@@ -17,7 +17,7 @@ export const role = pgEnum("role", ["household", "agent", "operator"]);
 export const meterAdapter = pgEnum("meter_adapter", ["simulated", "shelly"]);
 export const sessionStatus = pgEnum("session_status", ["active", "ended"]);
 export const tickStatus = pgEnum("tick_status", ["pending", "paid", "expired"]);
-export const paymentStatus = pgEnum("payment_status", ["succeeded", "failed"]);
+export const paymentStatus = pgEnum("payment_status", ["pending", "succeeded", "failed"]);
 const at = (name: string) => timestamp(name, { withTimezone: true });
 
 /** One account per passkey; the passkey also derives a household's wallet keys in the browser. */
@@ -116,14 +116,15 @@ export const ticks = pgTable("ticks", {
   paidAt: at("paid_at"),
 });
 
-/** Cash an agent took, sent to the household over Fiber by the hub (keysend). */
+/** Cash an agent took, sent to the household over Fiber by the hub (keysend). The row is written before
+ * the payment, so it is `pending`, without a hash, until the hub says how the payment went. */
 export const topups = pgTable("topups", {
   id: bigserial("id", { mode: "number" }).primaryKey(),
   agentId: uuid("agent_id").notNull().references(() => users.id),
   householdId: uuid("household_id").notNull().references(() => households.id),
   naira: integer("naira").notNull(),
   amountShannon: shannons("amount_shannon").notNull(),
-  paymentHash: text("payment_hash").notNull().unique(),
+  paymentHash: text("payment_hash").unique(),
   status: paymentStatus("status").notNull(),
   createdAt: at("created_at").notNull().defaultNow(),
 });

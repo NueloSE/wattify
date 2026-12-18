@@ -92,7 +92,7 @@ export class HouseholdService {
           id: t.id,
           naira: t.naira,
           amountShannon: t.amountShannon.toString(),
-          paymentHash: t.paymentHash,
+          paymentHash: t.paymentHash!, // a succeeded top-up always has one
           createdAt: t.createdAt.toISOString(),
         }),
       ),
