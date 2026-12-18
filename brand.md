@@ -31,6 +31,8 @@ Tailwind v4 `@theme` tokens, used as `bg-*`, `text-*`, `border-*`. Dark mode fol
 | `danger` | `oklch(0.55 0.2 27)` | `oklch(0.7 0.18 27)` | Errors, low-credit warnings |
 | `ring` | `oklch(0.22 0.02 70)` | `oklch(0.8 0.15 75)` | Focus ring |
 
+`.ink` in `globals.css` applies the dark tokens to one band whatever the phone's setting (the landing page's hero and its Fiber section).
+
 **Amber means power.** Use `brand` for anything that says "electricity is flowing" and for selection. It is a fill and signal colour only: on the light page it is 1.8:1, so never use it for text or as the only carrier of meaning. Ink text on an amber fill is fine (9.7:1). Put text next to the dot ("Power on"), not in amber.
 
 ### Contrast (WCAG AA, computed from rendered sRGB)

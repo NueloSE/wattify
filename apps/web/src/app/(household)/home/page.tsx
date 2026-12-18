@@ -6,6 +6,7 @@ import { useState } from "react";
 import { button, card } from "@/components/button";
 import { Alert, Skeleton } from "@/components/header";
 import { CheckIcon } from "@/components/icons";
+import { PowerFlow } from "@/components/power-flow";
 import { Wordmark } from "@/components/logo";
 import { ckb, energy, explorerTx, hoursOf, naira, runtime, shortHash, wh } from "@/lib/format";
 import { useHousehold } from "@/lib/household";
@@ -339,6 +340,7 @@ function Live({ tariff }: { tariff: Tariff }) {
         </span>
         <span className="text-sm text-muted tabular-nums">{reading.watts.toFixed(0)} W</span>
       </div>
+      <PowerFlow on={reading.powerOn} />
       <p className="mt-4 text-sm text-muted">Used this session</p>
       <p className="text-4xl font-bold tracking-tight tabular-nums">{energy(used)}</p>
       <p className="mt-1 text-sm text-muted tabular-nums">
