@@ -26,13 +26,13 @@ RUN set -eux; \
     chmod +x /usr/local/bin/websocat; \
     ln -s /opt/fnn/fnn-cli /usr/local/bin/fnn-cli
 
+# /data is mounted from outside: the fiber-data volume in Compose, a volume on Railway (which rejects VOLUME).
 RUN useradd --system --create-home --uid 10001 fiber && mkdir -p /data && chown fiber:fiber /data
 COPY --chown=root:root config/ /etc/wattify/
 COPY --chown=root:root start.sh /usr/local/bin/start.sh
 RUN chmod 755 /usr/local/bin/start.sh
 
 USER fiber
-VOLUME ["/data"]
 # 8227 hub RPC · 8237 operator RPC · 8231 websocat (browser P2P). Never publish RPC beyond localhost.
 EXPOSE 8227 8237 8231
 # tini -g forwards SIGTERM to every process so nodes shut down cleanly (channel state is flushed).
