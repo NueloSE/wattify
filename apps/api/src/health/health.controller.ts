@@ -4,6 +4,8 @@ import { sql } from "drizzle-orm";
 import type { Response } from "express";
 import { DB } from "../db.module.js";
 import { FiberRpc, HUB, OPERATOR } from "../fiber/fiber-rpc.js";
+import { OnboardingService } from "../onboarding/onboarding.service.js";
+import { OperatorService } from "../operator/operator.service.js";
 
 const ok = (check: Promise<unknown>) => check.then(() => true, () => false);
 
@@ -13,6 +15,8 @@ export class HealthController {
     @Inject(DB) private readonly db: Db,
     @Inject(HUB) private readonly hub: FiberRpc,
     @Inject(OPERATOR) private readonly operator: FiberRpc,
+    private readonly onboarding: OnboardingService,
+    private readonly operatorService: OperatorService,
   ) {}
 
   @Get()
@@ -25,5 +29,12 @@ export class HealthController {
     const healthy = db && hub && operator;
     res.status(healthy ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE);
     return { healthy, db, hub, operator };
+  }
+
+  /** What is about to run out. The uptime monitor fails on any warning (.github/workflows/uptime.yml). */
+  @Get("funds")
+  async funds() {
+    const warnings = await Promise.all([this.onboarding.fundsWarnings(), this.operatorService.fundsWarnings()]);
+    return { warnings: warnings.flat() };
   }
 }

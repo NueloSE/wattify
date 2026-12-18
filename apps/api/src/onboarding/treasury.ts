@@ -21,6 +21,11 @@ export class Treasury {
     return this.client.getBalance([lock]);
   }
 
+  async own() {
+    const { script } = await this.signer.getRecommendedAddressObj();
+    return { address: await this.signer.getRecommendedAddress(), balance: await this.balance(script) };
+  }
+
   /** Sends `ckb` CKB to `lock` and waits until the transaction is committed. */
   async send(lock: ccc.Script, ckb: number) {
     const tx = ccc.Transaction.from({ outputs: [{ lock, capacity: ccc.fixedPointFrom(ckb) }] });

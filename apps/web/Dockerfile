@@ -1,15 +1,15 @@
 # The Next.js web app as a standalone server. Build from the repo root: docker compose builds it
 # (infra/docker-compose.yml). The operator pubkey is public and baked into the page at build time.
 FROM node:22-bookworm-slim AS build
+ENV PNPM_HOME=/pnpm
 RUN corepack enable
 WORKDIR /repo
-# Dependencies come from the lockfile alone, so a source change does not download them again.
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm fetch
 COPY . .
 ARG NEXT_PUBLIC_OPERATOR_PUBKEY
-RUN test -n "$NEXT_PUBLIC_OPERATOR_PUBKEY" \
- && pnpm install --offline --frozen-lockfile --filter @wattify/web... \
+# The pnpm store and corepack's pnpm are build caches: a rebuild downloads only what they lack.
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store --mount=type=cache,id=corepack,target=/root/.cache/node/corepack \
+    test -n "$NEXT_PUBLIC_OPERATOR_PUBKEY" \
+ && pnpm install --frozen-lockfile --filter @wattify/web... \
  && pnpm --filter @wattify/web... build
 
 FROM node:22-bookworm-slim

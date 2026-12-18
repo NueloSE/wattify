@@ -1,0 +1,28 @@
+# Checks the public app every 10 minutes; GitHub emails whoever last changed this schedule when a run
+# fails. Off until the repository variable APP_URL is set (e.g. https://app.<domain>).
+name: Uptime
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    if: vars.APP_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      APP_URL: ${{ vars.APP_URL }}
+    defaults:
+      run:
+        shell: bash   # adds pipefail, so a failed curl fails the step
+    steps:
+      - name: The app, the database and both Fiber nodes answer
+        run: curl -fsS --retry 3 --retry-delay 30 --retry-all-errors "$APP_URL/api/health"
+      - name: Nothing is about to run out
+        run: |
+          warnings=$(curl -fsS --retry 3 --retry-delay 30 --retry-all-errors "$APP_URL/api/health/funds" | jq -r '.warnings[]')
+          if [ -n "$warnings" ]; then echo "$warnings"; exit 1; fi

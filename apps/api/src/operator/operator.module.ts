@@ -9,5 +9,6 @@ import { OperatorService } from "./operator.service.js";
   imports: [AuthModule, MetersModule, OnboardingModule],
   controllers: [OperatorController],
   providers: [OperatorService],
+  exports: [OperatorService],
 })
 export class OperatorModule {}

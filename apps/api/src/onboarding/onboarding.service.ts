@@ -15,6 +15,10 @@ import { Treasury } from "./treasury.js";
 // keeps the household's change above the 61 CKB minimum cell size (PLAN §4.3).
 const DEPOSIT_CKB = 170;
 const CHANNEL_SHANNONS = 200n * 100_000_000n;
+/** Warn while there is still enough for this many new households. */
+const FEW_HOUSEHOLDS = 5n;
+/** The hub's on-chain CKB to keep: a channel per new household, plus 1,000 CKB a cash-out locks for a while. */
+const HUB_RESERVE = FEW_HOUSEHOLDS * CHANNEL_SHANNONS + 1000n * 100_000_000n;
 // A channel request still at this step after this long will not finish (the browser left): the
 // browser accepts within seconds, and funding takes a few blocks.
 const staleAfterMs = (c: HubChannel) => (c.state.state_name === "NegotiatingFunding" ? 60_000 : 5 * 60_000);
@@ -62,6 +66,28 @@ export class OnboardingService {
       };
     }
     return this.fiberConfig;
+  }
+
+  /** What new households will soon lack: a deposit from the treasury, a channel from the hub. */
+  async fundsWarnings(): Promise<string[]> {
+    const [treasury, hub] = await Promise.all([
+      this.treasury.own(),
+      this.hub.call<{ default_funding_lock_script: { code_hash: string; hash_type: string; args: string } }>("node_info"),
+    ]);
+    const { code_hash, hash_type, args } = hub.default_funding_lock_script;
+    const hubBalance = await this.treasury.balance(ccc.Script.from({ codeHash: code_hash, hashType: hash_type, args }));
+    const deposits = treasury.balance / ccc.fixedPointFrom(DEPOSIT_CKB);
+    const warnings = [];
+    if (deposits < FEW_HOUSEHOLDS) {
+      warnings.push(`The treasury can fund ${deposits} more households. Refill ${treasury.address} at faucet.nervos.org.`);
+    }
+    if (hubBalance < HUB_RESERVE) {
+      warnings.push(
+        `The hub has ${ccc.fixedPointToString(hubBalance)} CKB on-chain, short of ${ccc.fixedPointToString(HUB_RESERVE)}. ` +
+          "Refill its address (pnpm nodes:info) at faucet.nervos.org.",
+      );
+    }
+    return warnings;
   }
 
   async status(userId: string): Promise<OnboardingStatus> {

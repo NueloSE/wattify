@@ -1,21 +1,48 @@
-# Wattify runbook (stage A: team Mac + Cloudflare quick tunnels)
+# Wattify runbook
 
 ## Start everything
 ```bash
-pnpm tunnels         # two quick tunnels; writes HUB_PUBLIC_HOST and APP_ORIGIN into .env, prints the app URL
-pnpm app:up          # Fiber nodes, api, web and Caddy (127.0.0.1:3000) in Docker; run again after `pnpm tunnels`
-                     # or a code change (rebuilds web and api only; the nodes keep running)
-caffeinate -dims &   # keep the Mac awake while hosting
+pnpm app:up          # Fiber nodes, api, web and Caddy (127.0.0.1:3000) in Docker; waits until healthy
+pnpm tunnel:up       # the named tunnel: https://app.<domain> and wss://hub.<domain> (set up below)
+caffeinate -dims &   # on the Mac: keep it awake while hosting
 ```
-Stop: `pnpm tunnels:stop`, `pnpm app:down` (api, web, Caddy), `pnpm nodes:down` (never `down -v`: that
+Stop: `pnpm tunnel:down`, `pnpm app:down` (api, web, Caddy), `pnpm nodes:down` (never `down -v`: that
 deletes node data). Logs: `pnpm app:logs`.
+
+**Release** the latest `main`: `pnpm release` pulls it, migrates the database, rebuilds web and api and waits
+until they are healthy. The Fiber nodes keep running.
 
 For development, run `pnpm nodes:up` and `pnpm dev` (api on 127.0.0.1:4000, web on :3000, hot reload)
 instead of `pnpm app:up`: both use ports 3000 and 4000, so stop one before starting the other.
 
 Working on this Mac only: set `APP_ORIGIN=http://localhost:3000` in `.env` and open that URL
 (Chrome; passkeys are bound to the hostname in `APP_ORIGIN`).
-The Phase 0 spike page instead: `APP_PORT=5173 pnpm tunnels`, then `pnpm spike`.
+
+## Named tunnel (once per domain)
+1. Add the domain to a free Cloudflare account and set the registrar's nameservers to the two Cloudflare
+   shows; wait until the site shows **Active**.
+2. `cloudflared tunnel login`: in the browser, pick the domain.
+3. `pnpm tunnel:setup <domain>`: creates the tunnel `wattify`, points `app.<domain>` and `hub.<domain>` at
+   it, and writes `TUNNEL_TOKEN`, `APP_ORIGIN` and `HUB_PUBLIC_HOST` into `.env`.
+4. `pnpm app:up && pnpm tunnel:up`.
+
+Both hostnames reach Caddy, which sends `hub.<domain>` to the hub's WebSocket and everything else to the
+app. The token in `.env` is all another machine needs to run the same tunnel. Passkeys are bound to
+`app.<domain>`: never change it once households use it.
+
+**Quick tunnels** need no domain, but their hostnames change on every restart or network drop, which
+locks every passkey out: `pnpm tunnel:quick` writes the two new hostnames into `.env`, then `pnpm app:up`
+(or restart `pnpm dev`). The Phase 0 spike page: `APP_PORT=5173 pnpm tunnel:quick`, then `pnpm spike`.
+
+## Monitoring
+- `GET /api/health`: the database and both nodes answer (Docker's health check for the api).
+- `GET /api/health/funds`: warnings before money runs out: treasury deposits for new households, the hub's
+  on-chain CKB for their channels, and how much more the hub can pass on to the operator. The operator's
+  **cash-out** is the rebalance: the hub opens a fresh channel, the old one closes.
+- `.github/workflows/uptime.yml` checks both every 10 minutes and fails on any problem; GitHub emails
+  whoever last changed its schedule. It runs once the repository variable is set:
+  `gh variable set APP_URL --body https://app.<domain>`.
+- Each container's log is capped at 5 × 20 MB.
 
 ## First setup
 ```bash
@@ -120,6 +147,5 @@ can lose that channel's funds (PLAN §6.5).
    Then open fresh channels.
 
 ## If a quick-tunnel hostname changes
-Run `pnpm tunnels` again, then `pnpm app:up` (or restart `pnpm dev`). Households must open the new URL; their
-passkey is tied to the old hostname, so stage A passkeys are throwaway test identities.
-For anything users keep, use a named tunnel on our own domain (stable hostname).
+Run `pnpm tunnel:quick` again, then `pnpm app:up` (or restart `pnpm dev`). Households must open the new URL;
+their passkey is tied to the old hostname, so quick-tunnel passkeys are throwaway test identities.

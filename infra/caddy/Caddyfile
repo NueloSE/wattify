@@ -1,6 +1,6 @@
 # One origin for the app (PLAN §6.4): /api goes to the api, everything else to the web app.
-# Stage A: Cloudflare Tunnel terminates TLS and connects here over plain HTTP on 127.0.0.1.
-# Stage B: replace ":3000" with the domain and Caddy gets the certificate itself.
+# Cloudflare Tunnel terminates TLS and connects here over plain HTTP. The named tunnel sends both
+# hostnames here, so the hub's hostname is routed to its WebSocket (quick tunnels reach it directly).
 {
 	admin off
 	servers {
@@ -21,6 +21,10 @@
 		-Server
 		-X-Powered-By
 		-Via
+	}
+	@hub host {$HUB_PUBLIC_HOST}
+	handle @hub {
+		reverse_proxy fiber-nodes:8231
 	}
 	handle /api/* {
 		reverse_proxy api:4000

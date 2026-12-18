@@ -17,6 +17,8 @@ import { startOfToday } from "../today.js";
 // The replacement channel the hub opens on a cash-out (PLAN §4.2).
 const CHANNEL_SHANNONS = 1000n * SHANNONS_PER_CKB;
 const OPEN_TIMEOUT_MS = 15 * 60_000;
+/** Below this, the hub can soon no longer pass households' payments on to the operator. */
+const LOW_ROOM = 100n * SHANNONS_PER_CKB;
 
 interface NodeChannel {
   channel_id: string;
@@ -189,6 +191,14 @@ export class OperatorService {
     this.cashout = { state: "closing" };
     // Cooperative close; the operator's side goes to the operator node's own address.
     await this.operator.call("shutdown_channel", { channel_id: oldId });
+  }
+
+  /** Warns when households' payments are about to stop reaching the operator; a cash-out resets it. */
+  async fundsWarnings(): Promise<string[]> {
+    // The operator's channels: the hub's side is the remote balance.
+    const room = (await this.nodeChannels()).filter(isReady).reduce((sum, c) => sum + BigInt(c.remote_balance), 0n);
+    if (room >= LOW_ROOM) return [];
+    return [`The hub can pass on only ${room / SHANNONS_PER_CKB} CKB more to the operator: cash out on the operator dashboard.`];
   }
 
   /** The operator's channels with the hub, newest first. */

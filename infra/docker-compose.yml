@@ -1,11 +1,17 @@
-# Stage-A stack. Every port is bound to 127.0.0.1 only; the outside world reaches the app and the hub
-# through Cloudflare Tunnel (see docs/RUNBOOK.md). Values come from the repo's .env (pnpm passes
-# --env-file); each container gets only the ones it needs.
+# The whole stack, on the Mac or a server. Every port is bound to 127.0.0.1 only; the outside world
+# reaches the app and the hub through Cloudflare Tunnel (see docs/RUNBOOK.md). Values come from the
+# repo's .env (pnpm passes --env-file); each container gets only the ones it needs.
 #   pnpm nodes:up   the Fiber nodes (for development with pnpm dev); rebuilds their image
 #   pnpm app:up     the nodes plus the production app: Caddy -> web + api (the "app" profile); rebuilds
 #                   only web and api, so deploying the app never restarts the nodes
+#   pnpm tunnel:up  the named Cloudflare tunnel to Caddy (the "tunnel" profile; pnpm tunnel:setup first)
 # The app takes the same ports as pnpm dev (3000, 4000), so only one of the two can run.
 name: wattify
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
 services:
   fiber-nodes:
     build: ./fiber
@@ -24,9 +30,7 @@ services:
       - "127.0.0.1:8237:8237"   # operator RPC (api only)
       - "127.0.0.1:8231:8231"   # websocat -> hub P2P (tunnelled as wss://<hub host>)
     stop_grace_period: 60s
-    logging:
-      driver: json-file
-      options: { max-size: "20m", max-file: "5" }
+    logging: *logging
 
   # A native node that follows the phone's path (deposit, channel, top-up, trampoline payment),
   # so the flow can be tested without a phone: `pnpm sim`.
@@ -47,6 +51,7 @@ services:
         FIBER_SECRET_KEY_PASSWORD="$$HOUSEHOLD_SIM_KEY_PASSWORD" exec /opt/fnn/fnn \
           -c /etc/wattify/household-sim.yml -d /data --rpc-listening-addr "$$(hostname -i | awk '{print $$1}'):8247"
     stop_grace_period: 60s
+    logging: *logging
 
   api:
     profiles: [app]
@@ -69,9 +74,13 @@ services:
       DEPOSITS_PER_DAY: ${DEPOSITS_PER_DAY:-20}
     ports:
       - "127.0.0.1:4000:4000"   # health checks and scripts; users come through Caddy
-    logging:
-      driver: json-file
-      options: { max-size: "20m", max-file: "5" }
+    # Healthy means the database and both nodes answer; `pnpm app:up` waits for it.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 15s
+      start_period: 60s
+    logging: *logging
 
   web:
     profiles: [app]
@@ -82,23 +91,38 @@ services:
     restart: unless-stopped
     environment:
       HUB_PUBLIC_HOST: ${HUB_PUBLIC_HOST:?}   # the page CSP allows the hub's WebSocket
-    logging:
-      driver: json-file
-      options: { max-size: "20m", max-file: "5" }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+    logging: *logging
 
   caddy:
     profiles: [app]
     image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
     depends_on: [api, web]
+    environment:
+      HUB_PUBLIC_HOST: ${HUB_PUBLIC_HOST:?}   # routed to the hub's WebSocket
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
     ports:
       - "127.0.0.1:3000:3000"   # the app tunnel's target
-    logging:
-      driver: json-file
-      options: { max-size: "20m", max-file: "5" }
+    logging: *logging
+
+  # The named tunnel: app.<domain> and hub.<domain> both go to Caddy, which routes by hostname.
+  # Outbound connections only; HTTP/2 over TCP 443 because many networks drop QUIC (UDP).
+  tunnel:
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:2026.12.1@sha256:f982e967f083fdb1c6da08954f21e839e117c269f914ec84bfb364f944788cc7
+    restart: unless-stopped
+    depends_on: [caddy]
+    command: tunnel --no-autoupdate --protocol http2 run --url http://caddy:3000
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}   # from pnpm tunnel:setup; compose checks variables of every profile
+    logging: *logging
 
 volumes:
   caddy-data:
