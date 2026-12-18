@@ -14,7 +14,7 @@ while (!(sim = await rpc(SIM, "node_info").catch(() => null))) await sleep(1000)
 const ready = async () =>
   (await rpc(SIM, "list_channels", { pubkey: hub })).channels.find((c) => c.state.state_name === "ChannelReady");
 
-await rpc(SIM, "connect_peer", { address: "/dns4/fiber-nodes/tcp/8228", pubkey: hub });
+await rpc(SIM, "connect_peer", { address: "/dns4/fiber-nodes/tcp/8228", pubkey: hub, save: false });
 
 if (!(await ready())) {
   const lock = treasury.lockOf(sim.default_funding_lock_script);

@@ -55,11 +55,12 @@ OPERATOR_PID=$!
 websocat -E --binary ws-l:0.0.0.0:8231 tcp:127.0.0.1:8228 &
 PROXY_PID=$!
 
-# fnn does not redial the operator after a restart (it is not announced), so connect them here.
+# fnn does not redial the operator after a restart (it is not announced), so connect them here on every
+# start. save: false, as fnn cannot store an address without a peer id (it logs an error trying).
 rpc() { curl -sf -H 'content-type: application/json' -H "authorization: Bearer $2" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"$3\",\"params\":[${4:-}]}" "http://$RPC_HOST:$1"; }
 (
   until OPERATOR=$(rpc 8237 "$OPERATOR_ADMIN_TOKEN" node_info | jq -er .result.pubkey); do sleep 2; done
-  until rpc 8227 "$HUB_ADMIN_TOKEN" connect_peer "{\"address\":\"/ip4/127.0.0.1/tcp/8238\",\"pubkey\":\"$OPERATOR\"}" | jq -e 'has("result")' >/dev/null; do sleep 2; done
+  until rpc 8227 "$HUB_ADMIN_TOKEN" connect_peer "{\"address\":\"/ip4/127.0.0.1/tcp/8238\",\"pubkey\":\"$OPERATOR\",\"save\":false}" | jq -e 'has("result")' >/dev/null; do sleep 2; done
   echo "[start] hub connected to operator"
 ) &
 
