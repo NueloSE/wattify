@@ -166,27 +166,21 @@ const ROUTE: [string, string, string][] = [
   ["Your power supplier", "receives ₦0.02", "Issues the invoice, sees it Paid"],
 ];
 
-const PROOF: [string, string, string, string, string][] = [
+const PROOF: [string, string, string][] = [
   [
     "Fiber · fnn 0.10.1",
     "Three real Fiber nodes",
     "Each home's node runs in its browser as WebAssembly. The agent's hub and the supplier run fnn on our server.",
-    `${REPO}#how-wattify-uses-fiber`,
-    "How it uses Fiber",
   ],
   [
     "CKB testnet",
     "Channels on chain",
     "Each home gets a refundable 170 CKB deposit and a 200 CKB channel from the hub. Cashing out closes it on CKB.",
-    `${REPO}#measured-on-testnet`,
-    "Results and transactions",
   ],
   [
     "WebAuthn · PRF",
     "A wallet in a passkey",
     "A fingerprint or face scan opens the wallet. Its keys are worked out from the passkey on the phone, so there is no seed phrase to write down or lose.",
-    `${REPO}#security`,
-    "Security notes",
   ],
 ];
 
@@ -235,17 +229,17 @@ function Fiber() {
         </Reveal>
 
         <Reveal className="mt-16 grid gap-px overflow-hidden rounded-2xl border border-border bg-border md:grid-cols-3">
-          {PROOF.map(([tag, title, text, href, link]) => (
+          {PROOF.map(([tag, title, text]) => (
             <div key={tag} className="flex flex-col bg-background p-6">
               <p className={eyebrow}>{tag}</p>
               <h3 className="mt-6 text-xl font-medium tracking-tight">{title}</h3>
               <p className="mt-2 text-muted text-pretty">{text}</p>
-              <a href={href} className="mt-6 inline-flex items-center gap-1 self-start font-medium text-brand hover:underline">
-                {link} <ArrowUpRightIcon className="size-4" />
-              </a>
             </div>
           ))}
         </Reveal>
+        <a href={REPO} className="mt-6 inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline">
+          For developers: the code and technical notes on GitHub <ArrowUpRightIcon className="size-4" />
+        </a>
       </div>
     </section>
   );
@@ -342,11 +336,11 @@ function Questions() {
             Questions, <span className="t-accent">answered.</span>
           </h2>
           <p className="mt-5 max-w-sm text-lg text-muted text-pretty">
-            Something else? The{" "}
-            <a href={REPO} className="font-medium text-foreground underline underline-offset-4">
-              README
-            </a>{" "}
-            explains every part.
+            Something else?{" "}
+            <Link href="/how-it-works" className="font-medium text-foreground underline underline-offset-4">
+              How Wattify works
+            </Link>{" "}
+            explains it in plain words.
           </p>
         </Reveal>
         <Reveal className="border-t border-border">
@@ -382,12 +376,8 @@ const FOOTER: [string, [string, string][]][] = [
     ],
   ],
   [
-    "Project",
-    [
-      ["GitHub", REPO],
-      ["How it uses Fiber", `${REPO}#how-wattify-uses-fiber`],
-      ["Security", `${REPO}#security`],
-    ],
+    "Developers",
+    [["Source code on GitHub", REPO]],
   ],
 ];
 
