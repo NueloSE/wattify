@@ -130,3 +130,14 @@ node (Fan + TV, 130 W), so the operator sees a home paying every 5 s.
 | Restore drill | `pnpm restore:drill`: each backup decrypted into a throwaway container whose only network reaches a CKB RPC proxy that refuses `send_*`/`submit_*`. Hub: same node identity, CKB key decrypts (same funding lock args), 10 of 10 channels with the same balances as the live node, no peers, no chain writes. Operator: same, 1 of 1 channel. fnn 0.10.1's own `--restore` loses the store (nervosnetwork/fiber#1729), so the drill and the runbook copy the files back by hand |
 | Cash-out cut off by a restart | Docker Desktop quit 3 minutes into a cash-out. The cash-out had finished: tx `0x7a347d5b2c50366e047da39a310e3b4ccd812b08b66a0acf832300b196b02672`, committed in block 23,419,259, 100.30908472 CKB to the operator (0.30909 CKB of revenue), 999.69091 CKB back to the hub |
 | Host (stage A, this Mac) | every Wattify container listens on 127.0.0.1 only; FileVault on; automatic macOS updates on. The macOS firewall is off |
+
+## 2026-12-18 · Phase 6 · production on Railway (checks from this Mac and from GitHub)
+
+| Check | Result |
+|---|---|
+| Nodes moved from the Mac | `/data` copied once over `railway ssh`: 920 files, every SHA-256 identical, again after a redeploy. The Mac's nodes stay off (`NODES_PAUSED`). Same hub `031db995…dac823` and operator `039ff420…b50b33`; 11 and 1 channels, all ChannelReady, no balance changed; "hub connected to operator", no new key |
+| Clean stop | a redeploy's SIGTERM reaches the nodes through Podman's init and tini; both RocksDB logs end "Shutdown complete" (no stop on the Mac ever did); same identities and channels after it |
+| Public addresses | `https://wattify.up.railway.app`: pages, `/api/health` all true, `/api/health/funds` no warnings. `wss://wattify-hub.up.railway.app`: WebSocket upgrade answered (101) through Railway's edge |
+| Rate limits (through Railway's edge and Caddy) | found: the edge adds one of its own addresses to `X-Forwarded-For` and reaches Caddy from many unpublished 100.64.0.x addresses, so 41 sign-in calls in a minute all passed. Now Caddy takes the client from the edge's `X-Real-IP` (it replaces any the client sends) and gives the api exactly that: the 11th call got `429` though every call forged `X-Forwarded-For`, `X-Real-IP` and `CF-Connecting-IP`; another client was counted apart |
+| Uptime | the GitHub Actions check (every 10 minutes) against the public address: health and funds passed |
+| Encrypted backups | `pnpm backup --railway`: hub 2.3 MB, operator 1.0 MB; both decrypt to the database checkpoint, the encrypted CKB key and the node key. A daily volume backup is scheduled on Railway too |
