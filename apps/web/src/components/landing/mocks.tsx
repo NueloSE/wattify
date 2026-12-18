@@ -22,7 +22,7 @@ function Mock({ title, children }: { title: string; children: ReactNode }) {
 const Dot = ({ on }: { on: boolean }) => <span className={`size-1.5 shrink-0 rounded-full ${on ? "bg-brand" : "bg-border"}`} />;
 
 const HOMES: [string, string, boolean][] = [
-  ["Adébáyọ̀", "Home 2", true],
+  ["Adebayo", "Home 2", true],
   ["Ngozi", "Home 4", true],
   ["Chidi", "Home 5", false],
 ];
@@ -46,7 +46,7 @@ export function AgentMock() {
         </ul>
         <div className="flex flex-col gap-3 p-4">
           <p className="text-muted">
-            Cash from <span className="font-medium text-foreground">Adébáyọ̀ · Home 2</span>
+            Cash from <span className="font-medium text-foreground">Adebayo · Home 2</span>
           </p>
           <div className="flex flex-wrap gap-1.5">
             {["₦100", "₦200", "₦500", "₦1,000"].map((amount) => (
@@ -154,7 +154,7 @@ export function ReceiptMock() {
 }
 
 const METERS: [string, string, string, number][] = [
-  ["Home 2", "Adébáyọ̀", "Fan, TV", 130],
+  ["Home 2", "Adebayo", "Fan, TV", 130],
   ["Home 4", "Ngozi", "Fridge, bulbs", 95],
   ["Home 1", "Fúnmi", "Bulbs", 20],
   ["Home 5", "Chidi", "Off", 0],
